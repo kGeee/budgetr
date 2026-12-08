@@ -78,6 +78,7 @@ const navGroups: { label: string; items: NavItem[] }[] = [
     items: [
       { href: "/review", label: "Review", badge: "review" },
       { href: "/insights", label: "Insights" },
+      { href: "/recap", label: "Recap" },
       { href: "/rules", label: "Auto-tag rules" },
     ],
   },
