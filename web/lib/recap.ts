@@ -176,7 +176,10 @@ function recurringOutflows(): RecapData["recurring"] {
   const top: { name: string; monthly: number }[] = [];
   for (const r of getRecurringStreams()) {
     // A card payment is a settlement of spending already counted, not a bill.
-    if (r.direction !== "outflow" || r.cardEstimate) continue;
+    // `cardEstimate` is set by the
+    // card-statement matcher where it exists; read loosely so this file doesn't
+    // depend on that work having landed.
+    if (r.direction !== "outflow" || (r as { cardEstimate?: unknown }).cardEstimate) continue;
     // Standing transfers to savings or a brokerage are money moved, not spent.
     if (r.category?.startsWith("TRANSFER")) continue;
     const factor = MONTHLY_FACTOR[r.frequency ?? ""];
