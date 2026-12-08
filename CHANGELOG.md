@@ -7,6 +7,150 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.16.3] — 2026-11-24
+
+### Fixed
+
+- **Net worth counts everything you own.** It used to be linked account
+  balances plus — on the dashboard only — fixed-value manual assets. Manual
+  holdings with a ticker (BTC-USD, a wallet's SOL-USD) and positions rebuilt
+  from imported trades were left out because valuing them needs a price, so the
+  Investments page could show more than your whole net worth, and the phone
+  left out even the fixed assets. Every net-worth figure — the dashboard
+  headline and chart, the phone, and the FIRE numbers on Plan — now prices
+  those holdings the way Investments does, and the chart's history moves with
+  each day's close rather than holding today's price flat.
+
+## [0.16.2] — 2026-11-24
+
+### Fixed
+
+- **The net-worth chart stops sawtoothing.** Balances are recorded per bank
+  connection as each one syncs, and the chart summed whatever was recorded for
+  each day — so on any day one connection didn't sync, that account's whole
+  balance fell out of the total and the line dropped $10K+ before jumping back.
+  Each account now carries its last known balance across days it didn't
+  report (and stops counting after its final one, so a closed account doesn't
+  linger). The same fix applies to the report, FIRE history, and the phone's
+  net-worth and investment sparklines.
+
+## [0.16.1] — 2026-11-19
+
+### Fixed
+
+- **The phone shows whole months of transactions.** The desktop sent the forty
+  most recent rows, so the companion could never show a full month. It now
+  sends every transaction from the first day of last month, and Activity has a
+  this month / last month switch whose totals and filters follow the month in
+  view. Needs the companion on a matching build; an older one keeps showing the
+  recent forty.
+- **Manual holdings no longer drop off the phone.** A holding entered with a
+  ticker (BTC-USD, a wallet's SOL-USD) is valued as quantity × a quote, and a
+  single failed price lookup used to remove it from the published summary until
+  the next good one. The desktop now falls back to the last price it got.
+
+## [0.16.0] — 2026-11-17
+
+The phone catches up with the desktop. The companion is redrawn in the same
+statement layout as 0.15, it moves the portfolio with the market between syncs,
+and both ends now keep each other current on a schedule instead of waiting to be
+asked.
+
+**Upgrade note:** the desktop and the companion should be updated together. An
+older companion keeps working against this desktop; the new figures (fixed
+budgets, live values) appear once the phone is on the new build.
+
+### Added
+
+- **Automatic sync.** Settings → Automatic sync pulls from your banks every 1,
+  3, 6, 12 or 24 hours while budgetr is running, then publishes to the phone
+  straight away. Off by default: each sync calls Plaid's balance endpoint, which
+  some plans bill per call, so the cadence is yours to choose. A bank that is
+  down is retried next interval, not every few minutes.
+- **The phone refreshes on its own.** Every minute while the app is on screen,
+  and through iOS background refresh when it isn't — as often as iOS allows.
+- **Live portfolio values on the phone.** Between syncs, holdings follow live
+  quotes: the Mac says what each position was worth and at what price, a quote
+  says what it costs now. The screen says which quotes, when, and how much of the
+  book they cover. Positions with option legs or a fixed value stay as synced,
+  and nothing estimated is ever written over the Mac's figures.
+- **Fixed budgets reach the phone.** A budget marked as a fixed cost on the
+  desktop is judged as paid-or-not on the phone too, and pace is read on
+  flexible spending only — the same sentence on both.
+
+### Changed
+
+- **The companion in the statement layout.** Today (was Spending) opens on what
+  is left to spend and a sentence that reads it; Activity, Budgets, Holdings and
+  Shared follow the same order — one figure, one sentence, then ruled rows.
+  Split a bill, the person and bill sheets and Record a payback match.
+- **Budgets on the phone** groups Fixed and Flexible, with a tick for today on
+  every flexible bar.
+- **The native app's spend figures** no longer count transfers or reimbursable
+  shares, matching the desktop.
+
+### Fixed
+
+- The release build runs on a supported macOS runner again.
+
+## [0.15.0] — 2026-11-15
+
+Twenty-one pages become nine, and every one of them now opens the same way: one
+figure, one sentence that says what it means, then ruled tables on the canvas
+instead of a stack of cards.
+
+**Upgrade note:** this release adds a database migration (`0023`, a `fixed`
+flag on budgets). The desktop app applies it on launch. A self-hosted install
+must run `npm run db:migrate` before `/budgets` will load.
+
+### Changed
+
+- **Nine destinations.** Home, Transactions, Spending, Budgets, Plan and
+  Investments, with Accounts, Shared and Settings one rank quieter. Categories,
+  Vendors, Insights and Report are views of Spending; Cashflow, Recurring and
+  FIRE are tabs of Plan; Goals sit on Budgets; Review is a tab of Transactions;
+  Analysis, realized gains and dividends are tabs of Investments. Old addresses
+  redirect.
+- **The page's name and its tabs live in the top bar.** The date, the 40px
+  title and the rule under it are gone, so a page starts with its figure.
+- **A slimmer sidebar.** Search, net worth, the six habits, then the three
+  occasional places, and a line at the foot saying whether the data is current.
+  The per-account list moved to Accounts; the net worth headline links there.
+- **Every page reads as a statement.** A hero figure with its cents set
+  quieter, a sentence built only from numbers already on the page, and the
+  supporting figures on one rule. Tables sit on the canvas under ruled headings.
+- **Home** opens on net worth with its trend beside it, then left to spend,
+  portfolio and the next bill on one strip, then what needs you and recent
+  activity beside budgets and upcoming bills. A board you have customised keeps
+  its order; edit mode can reset to the stock layout.
+- **Transactions** is a ruled ledger with its filters on the canvas. The detail
+  opens as a panel beside the ledger on a wide screen. Possible matches moved to
+  the Review tab.
+- **Budgets** is one table: a bar with a tick at today, spent, budget, left and
+  a status word. A budget figure is edited by clicking it.
+- **Accounts** groups by what the money is — cash, investments, cards, loans —
+  with a subtotal on each rule and a separate list of connections.
+- **Shared** leads with what you are owed, then repayments to confirm, people
+  and one activity ledger.
+- **Settings** is one ruled page with a section index.
+- **Trading tools are off by default.** Markets, Options and Fundamentals
+  appear only with Settings → Trading desk switched on.
+
+### Added
+
+- **⌘K.** Every page, tab and desk tool, plus Sync, privacy mode and a
+  transaction search, from one field. Also reachable from the sidebar.
+- **Fixed budgets.** Mark a budget such as rent as a fixed cost and pace is
+  judged on flexible spending only, so a bill that lands on the 1st no longer
+  reads as "ahead of pace" for the rest of the month. With nothing marked, the
+  page behaves as before.
+- **One dialog.** Every modal now closes on Escape, keeps focus inside and
+  returns it afterwards.
+
+### Removed
+
+- Custom dashboards other than Home.
+
 ## [0.12.0] — 2026-08-17
 
 The companion phone stops being read-only. It gains a Shared tab, the ability to

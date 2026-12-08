@@ -25,7 +25,6 @@ import {
   getImportedHoldings,
   getInvestmentTransactions,
   getManualHoldings,
-  getMonthlyBudgetSummary,
   getNetWorthSeries,
   getPeriodTotals,
   getRealizedGains,
@@ -157,15 +156,27 @@ function splitsInWindow(from: string, to: string): RecapData["splits"] {
 
 /** Months the window covers start to finish, scored against the current budgets. */
 function budgetsInWindow(w: RecapWindow): RecapData["budgets"] {
+  // Budgets as they stand today; the same definition the Budgets page totals.
+  const budgeted = db.all<{ categoryId: string; amount: number }>(
+    sql`SELECT b.category_id AS categoryId, b.amount AS amount
+        FROM budgets b
+        JOIN categories cat ON cat.id = b.category_id
+        WHERE cat.archived = 0 AND cat."group" = 'spending'`,
+  );
+  const totalBudget = budgeted.reduce((sum, b) => sum + Number(b.amount), 0);
+  if (totalBudget <= 0) return null;
+  const ids = new Set(budgeted.map((b) => b.categoryId));
+
   let under = 0;
   let total = 0;
   for (const month of monthsBetween(w.from, w.to)) {
     const b = monthBounds(month);
     if (b.start < w.from || b.end > w.to) continue; // partial month — not a fair score
-    const s = getMonthlyBudgetSummary(month);
-    if (s.totalBudget <= 0) continue;
+    const spent = getCategorySpendForPeriod(b.start, b.end)
+      .filter((c) => c.categoryId != null && ids.has(c.categoryId) && c.total > 0)
+      .reduce((sum, c) => sum + c.total, 0);
     total++;
-    if (s.totalSpent <= s.totalBudget) under++;
+    if (spent <= totalBudget) under++;
   }
   return total > 0 ? { under, total } : null;
 }

@@ -232,6 +232,7 @@ export function assertValidSummary(s: unknown): asserts s is Summary {
     reqInt(b.spentCents, `${path}.spentCents`);
     reqInt(b.limitCents, `${path}.limitCents`);
     req(typeof b.state === 'string' && BUDGET_STATES.has(b.state), `${path}.state`, 'unknown budget state');
+    if (b.fixed !== undefined) req(typeof b.fixed === 'boolean', `${path}.fixed`, 'must be a boolean');
   });
 
   reqArr(s.recent, '$.recent');
@@ -245,6 +246,20 @@ export function assertValidSummary(s: unknown): asserts s is Summary {
     reqStr(t.category, `${path}.category`);
     req(typeof t.pending === 'boolean', `${path}.pending`, 'must be a boolean');
   });
+
+  if (s.ledger !== undefined) {
+    reqArr(s.ledger, '$.ledger');
+    s.ledger.forEach((t, i) => {
+      const path = `$.ledger[${i}]`;
+      req(isRecord(t), path, 'must be an object');
+      reqStr(t.id, `${path}.id`);
+      reqInt(t.ts, `${path}.ts`);
+      req(typeof t.merchant === 'string', `${path}.merchant`, 'must be a string');
+      reqInt(t.cents, `${path}.cents`);
+      reqStr(t.category, `${path}.category`);
+      req(typeof t.pending === 'boolean', `${path}.pending`, 'must be a boolean');
+    });
+  }
 
   reqArr(s.positions, '$.positions');
   s.positions.forEach((p, i) => {
@@ -278,6 +293,18 @@ export function assertValidSummary(s: unknown): asserts s is Summary {
 
   if (s.spendByDay !== undefined) validateSpark(s.spendByDay, '$.spendByDay');
   if (s.budgetSpendByDay !== undefined) validateSpark(s.budgetSpendByDay, '$.budgetSpendByDay');
+  if (s.flexibleSpendByDay !== undefined) validateSpark(s.flexibleSpendByDay, '$.flexibleSpendByDay');
+
+  if (s.positionPx !== undefined) {
+    reqArr(s.positionPx, '$.positionPx');
+    s.positionPx.forEach((p, i) => {
+      const path = `$.positionPx[${i}]`;
+      req(isRecord(p), path, 'must be an object');
+      reqStr(p.symbol, `${path}.symbol`);
+      reqInt(p.micros, `${path}.micros`);
+      req((p.micros as number) > 0, `${path}.micros`, 'must be positive');
+    });
+  }
 
   if (s.categories !== undefined) {
     reqArr(s.categories, '$.categories');

@@ -28,9 +28,11 @@ import {
 } from "@/db/schema";
 import { applySplits, type StockSplit } from "@/lib/import/splits";
 import { settledOnly } from "@/lib/pending";
+import { forwardFilledTotals, type SnapshotRow } from "@/lib/snapshot-series";
 import type { SavingsContribution, Dashboard, DashboardWidget } from "@/db/schema";
-import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { cleanTransactionName } from "@/lib/utils";
+import { OVERVIEW_DEFAULT_WIDGETS, monthPace, type MonthPace } from "@/lib/home-layout";
 import {
   computeRealizedLots,
   summarize,
@@ -221,14 +223,12 @@ export function getNetWorth(): NetWorth {
 }
 
 export function getNetWorthSeries(): { date: string; netWorth: number }[] {
-  return db
-    .all<{ date: string; netWorth: number }>(
-      sql`SELECT date, SUM(balance) AS netWorth
-          FROM balance_snapshots
-          GROUP BY date
-          ORDER BY date ASC`,
-    )
-    .map((r) => ({ date: r.date, netWorth: Number(r.netWorth) }));
+  // Forward-fill per account: a day only has rows for items that synced that
+  // day, so a plain SUM per date dips on every day one item didn't sync.
+  const rows = db.all<SnapshotRow>(
+    sql`SELECT account_id AS accountId, date, balance FROM balance_snapshots`,
+  );
+  return forwardFilledTotals(rows).map((p) => ({ date: p.date, netWorth: p.total }));
 }
 
 export function getMonthlyCashflow(months = 6): {
@@ -453,6 +453,8 @@ export function getBudgetsWithSpend(): BudgetRow[] {
 /** A BudgetRow plus its envelope/rollover state for the budget month. */
 export type EnvelopeBudgetRow = BudgetRow & {
   rollover: boolean;
+  /** A fixed cost — judged as paid/unpaid and left out of the spending pace. */
+  fixed: boolean;
   carryIn: number; // balance carried into this month (+ unused, − overspent)
   available: number; // budget + carryIn − spent — what's actually spendable
   carryOut: number; // projected balance rolling into next month (= available)
@@ -479,6 +481,7 @@ export function getEnvelopeBudgets(): EnvelopeBudgetRow[] {
       icon: string | null;
       budget: number | null;
       rollover: number;
+      fixed: number;
       carryIn: number;
       spent: number;
     }>(
@@ -486,6 +489,7 @@ export function getEnvelopeBudgets(): EnvelopeBudgetRow[] {
           SELECT cat.id AS categoryId, cat.name AS name, cat.icon AS icon,
              b.amount AS budget,
              COALESCE(b.rollover, 0) AS rollover,
+             COALESCE(b.fixed, 0) AS fixed,
              COALESCE((
                SELECT r.carry_in FROM budget_rollovers r
                WHERE r.category_id = cat.id AND r.month = ${month}
@@ -517,6 +521,7 @@ export function getEnvelopeBudgets(): EnvelopeBudgetRow[] {
         spent,
         remaining: budget == null ? null : budget - spent,
         rollover,
+        fixed: budget != null && Boolean(r.fixed),
         carryIn,
         available,
         carryOut: available,
@@ -2485,29 +2490,6 @@ export type SpendShift = {
   delta: number;
 };
 
-export type DashboardListItem = Dashboard & { widgetCount: number };
-
-/** All dashboards, ordered for the sidebar/index, each with its widget count. */
-export function getDashboards(): DashboardListItem[] {
-  const rows = db
-    .select({
-      id: dashboards.id,
-      name: dashboards.name,
-      sortOrder: dashboards.sortOrder,
-      createdAt: dashboards.createdAt,
-      widgetCount: sql<number>`(
-        SELECT COUNT(*) FROM ${dashboardWidgets}
-        WHERE ${dashboardWidgets.dashboardId} = ${dashboards.id}
-      )`,
-    })
-    .from(dashboards)
-    // The reserved Overview board is edited from /overview, not listed here.
-    .where(ne(dashboards.id, OVERVIEW_DASHBOARD_ID))
-    .orderBy(asc(dashboards.sortOrder), asc(dashboards.createdAt))
-    .all();
-  return rows.map((r) => ({ ...r, widgetCount: Number(r.widgetCount) }));
-}
-
 /** A single dashboard plus its widgets in display order, or null if it doesn't exist. */
 export function getDashboardWithWidgets(
   id: string,
@@ -2529,20 +2511,6 @@ export function getDashboardWithWidgets(
  * This fixed id lets us treat it as a singleton without a schema/`kind` column.
  */
 export const OVERVIEW_DASHBOARD_ID = "dash_overview";
-
-/** The stock Overview layout, seeded once — mirrors the old hard-coded overview
- *  (net-worth hero, cashflow, spend + budget) and folds the Review retrospective
- *  and inbox in as widgets. `wide` widgets come from WIDGET_META client-side. */
-const OVERVIEW_DEFAULT_WIDGETS: { type: WidgetType; config?: WidgetConfig }[] = [
-  { type: "net-worth-summary" },
-  { type: "spending-review" },
-  { type: "review-queue" },
-  { type: "cashflow", config: { months: 6 } },
-  { type: "spend-by-category", config: { days: 30 } },
-  { type: "budget-summary" },
-  { type: "recent-activity", config: { limit: 6 } },
-  { type: "upcoming-bills", config: { days: 14 } },
-];
 
 /**
  * Ensure the reserved Overview dashboard exists (seeding its default widgets on
@@ -2567,7 +2535,6 @@ export function ensureOverviewDashboard(): {
         .values({
           id: OVERVIEW_DASHBOARD_ID,
           name: "Overview",
-          // Sorts first on the /dashboards index; the reserved board leads.
           sortOrder: -1,
           createdAt: new Date(),
         })
@@ -2602,7 +2569,7 @@ export type WidgetData =
   | { type: "spend-by-category"; series: CategorySpend[] }
   | { type: "top-vendors"; merchants: TopMerchant[] }
   | { type: "daily-spend"; series: { date: string; spent: number }[]; start: string; end: string }
-  | { type: "budget-summary"; summary: BudgetSummary }
+  | { type: "budget-summary"; summary: BudgetSummary; rows: BudgetRow[]; pace: MonthPace }
   | {
       type: "net-worth-summary";
       nw: NetWorth;
@@ -2627,10 +2594,20 @@ export type WidgetData =
  * the existing query functions. Unknown types are coerced to a spend-by-category
  * fallback so a stale/hand-edited row never crashes a whole dashboard.
  */
-export function getWidgetData(type: string, config: WidgetConfig = {}): WidgetData {
+/** Net worth with off-Plaid holdings folded in (lib/net-worth), loaded by the caller. */
+export type InclusiveNetWorthData = {
+  nw: NetWorth;
+  series: { date: string; netWorth: number }[];
+};
+
+export function getWidgetData(
+  type: string,
+  config: WidgetConfig = {},
+  inclusive?: InclusiveNetWorthData,
+): WidgetData {
   switch (type) {
     case "net-worth":
-      return { type: "net-worth", series: getNetWorthSeries() };
+      return { type: "net-worth", series: inclusive?.series ?? getNetWorthSeries() };
     case "cashflow":
       return { type: "cashflow", series: getMonthlyCashflow(config.months ?? 6) };
     case "top-vendors":
@@ -2660,10 +2637,19 @@ export function getWidgetData(type: string, config: WidgetConfig = {}): WidgetDa
         end: endStr,
       };
     }
-    case "budget-summary":
-      return { type: "budget-summary", summary: getMonthlyBudgetSummary() };
+    case "budget-summary": {
+      // The totals, each budgeted category so the widget can list them, and
+      // where today falls in the budget month, for the tick on each bar.
+      const summary = getMonthlyBudgetSummary();
+      return {
+        type: "budget-summary",
+        summary,
+        rows: getBudgetsWithSpend().filter((r) => r.budget != null),
+        pace: monthPace(summary.month, new Date()),
+      };
+    }
     case "net-worth-summary":
-      return getNetWorthSummaryWidget();
+      return getNetWorthSummaryWidget(inclusive);
     case "review-queue": {
       // Pull a small page for the inbox plus the true backlog size (the header
       // reads "N entries need a look"). One scan, sliced — cheaper than two.
@@ -2690,27 +2676,31 @@ export function getWidgetData(type: string, config: WidgetConfig = {}): WidgetDa
 
 /**
  * Net-worth hero: assets/liabilities/net plus the historical series with today's
- * live figure pinned on the end. Fixed-value manual assets (crypto held as a flat
- * dollar amount, cash-like holdings) are folded in synchronously; tickered manual
- * holdings that need a live price fetch are intentionally left out so this stays a
- * pure, cache-free DB read (the Investments desk carries the full live figure).
+ * live figure pinned on the end. With `inclusive` (lib/net-worth) it covers
+ * everything — accounts, fixed and priced manual holdings, imported positions —
+ * so it matches the Investments desk. Without it, it falls back to accounts plus
+ * fixed-value manual assets, the part that needs no price fetch.
  */
-function getNetWorthSummaryWidget(): Extract<WidgetData, { type: "net-worth-summary" }> {
-  const base = getNetWorth();
-  const manual = getManualHoldings();
-  const fixedValueTotal = manual
-    .filter((m) => !m.symbol)
-    .reduce((s, m) => s + (m.manualValue ?? 0), 0);
-  const nw: NetWorth = {
-    assets: base.assets + fixedValueTotal,
-    liabilities: base.liabilities,
-    net: base.net + fixedValueTotal,
-  };
-
-  const baseSeries = getNetWorthSeries();
-  const series = fixedValueTotal
-    ? baseSeries.map((p) => ({ date: p.date, netWorth: p.netWorth + fixedValueTotal }))
-    : baseSeries;
+function getNetWorthSummaryWidget(
+  inclusive?: InclusiveNetWorthData,
+): Extract<WidgetData, { type: "net-worth-summary" }> {
+  let nw: NetWorth;
+  let series: { date: string; netWorth: number }[];
+  if (inclusive) {
+    nw = inclusive.nw;
+    series = [...inclusive.series];
+  } else {
+    const base = getNetWorth();
+    const fixedValueTotal = getManualHoldings()
+      .filter((m) => !m.symbol)
+      .reduce((s, m) => s + (m.manualValue ?? 0), 0);
+    nw = {
+      assets: base.assets + fixedValueTotal,
+      liabilities: base.liabilities,
+      net: base.net + fixedValueTotal,
+    };
+    series = getNetWorthSeries().map((p) => ({ date: p.date, netWorth: p.netWorth + fixedValueTotal }));
+  }
   // Pin a live "today" point so the line ends at the headline number.
   const today = new Date().toISOString().slice(0, 10);
   if (series.length === 0 || series[series.length - 1].date !== today) {

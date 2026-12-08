@@ -11,13 +11,15 @@
 //  - positions carry ONLY symbol + market value (buildSummary strips the rest,
 //    and the core validator hard-rejects anything extra — basis never leaves).
 
-import type { DesktopReadModel } from "@budgetr/core";
+import { MAX_LEDGER_TXNS, type DesktopReadModel } from "@budgetr/core";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   getAccounts,
+  getBudgetSpendByCategoryDay,
   getBudgetSpendByDay,
   getBudgetsWithSpend,
+  getEnvelopeBudgets,
   getCategories,
   getDailySpend,
   getHoldings,
@@ -27,6 +29,7 @@ import {
   getNetWorth,
   getNetWorthSeries,
   getRecentTransactions,
+  searchTransactions,
   sectorKeyFor,
 } from "@/lib/queries";
 import { getPeopleBalances, getSharedExpenses, suggestSettlements } from "@/lib/sharing";
@@ -35,35 +38,24 @@ import { detectAnomalies, type Alert } from "@/lib/anomalies";
 import { classifyOptionLegs, parseOccSymbol, type OptionLegInput, type ParsedOption } from "@/lib/options";
 import { payoffCurve } from "@/lib/payoff";
 import { getAppliedOpIds } from "./store";
-import { getTickerHistories } from "@/lib/portfolio-history";
+import {
+  getOffPlaid,
+  loadPricing,
+  offPlaidValue,
+  pricedSymbols,
+  withOffPlaid,
+  type InclusiveNetWorth,
+  type PriceMap,
+} from "@/lib/net-worth";
+import { forwardFilledTotals, type SnapshotRow } from "@/lib/snapshot-series";
 
-/** Latest close per symbol (upper-cased), dollars. */
-export type PriceMap = Record<string, number>;
-
-/**
- * Symbols the investments page prices live rather than reading a stored value:
- * ticker-carrying manual holdings (BTC-USD, a wallet's ETH-USD) and positions
- * rebuilt from imported broker trades. Without these the phone silently lost
- * every ad-hoc holding the desktop shows.
- */
-export function pricedSymbols(): string[] {
-  const syms = [
-    ...getManualHoldings().map((m) => m.symbol),
-    ...getImportedHoldings().map((h) => h.ticker),
-  ].filter((s): s is string => Boolean(s) && !parseOccSymbol(s));
-  return [...new Set(syms.map((s) => s.toUpperCase()))];
-}
+// Pricing moved to lib/net-worth so the dashboard and the phone value
+// off-Plaid holdings the same way; re-exported for existing callers.
+export { mergePrices, pricedSymbols, type PriceMap } from "@/lib/net-worth";
 
 /** The same last-close source the investments page values these with. */
 export async function loadPrices(symbols = pricedSymbols()): Promise<PriceMap> {
-  if (symbols.length === 0) return {};
-  const histories = await getTickerHistories(symbols, 1);
-  const out: PriceMap = {};
-  for (const [sym, hist] of Object.entries(histories)) {
-    const last = hist.at(-1)?.close;
-    if (typeof last === "number" && Number.isFinite(last)) out[sym.toUpperCase()] = last;
-  }
-  return out;
+  return (await loadPricing(symbols, 1)).prices;
 }
 
 /**
@@ -93,7 +85,11 @@ function alertKind(kind: Alert["kind"]): "overspend" | "large_move" | "low_balan
   return kind === "spike" ? "large_move" : "other";
 }
 
-export function buildReadModel(now = Math.floor(Date.now() / 1000), prices: PriceMap = {}): DesktopReadModel {
+export function buildReadModel(
+  now = Math.floor(Date.now() / 1000),
+  prices: PriceMap = {},
+  inclusive?: Pick<InclusiveNetWorth, "nw" | "series">,
+): DesktopReadModel {
   const accounts = getAccounts()
     .filter((a) => !a.excluded)
     .map((a) => {
@@ -104,18 +100,51 @@ export function buildReadModel(now = Math.floor(Date.now() / 1000), prices: Pric
 
   // Only categories with an actual budget become BudgetSummaries — the phone's
   // Budgets screen is bars-with-limits, not the full category list.
+  // Which budgets the user has marked as fixed costs. The flag rides along so
+  // the phone judges pace on flexible spending only, the way the desktop does.
+  const fixedIds = new Set(
+    getEnvelopeBudgets()
+      .filter((b) => b.fixed)
+      .map((b) => b.categoryId),
+  );
   const budgets = getBudgetsWithSpend()
     .filter((b) => b.budget != null && b.budget > 0)
-    .map((b) => ({ category: b.categoryId, spentCents: cents(b.spent), limitCents: cents(b.budget) }));
+    .map((b) => ({
+      category: b.categoryId,
+      spentCents: cents(b.spent),
+      limitCents: cents(b.budget),
+      ...(fixedIds.has(b.categoryId) ? { fixed: true } : {}),
+    }));
+  const hasFixed = budgets.some((b) => "fixed" in b);
 
-  const transactions = getRecentTransactions(40).map((t) => ({
+  // The pace series with fixed budgets left out, summed per day.
+  const flexibleByDay = new Map<string, number>();
+  if (hasFixed) {
+    for (const r of getBudgetSpendByCategoryDay()) {
+      if (fixedIds.has(r.categoryId)) continue;
+      flexibleByDay.set(r.date, (flexibleByDay.get(r.date) ?? 0) + r.spent);
+    }
+  }
+
+  const toTxn = (t: ReturnType<typeof getRecentTransactions>[number]) => ({
     id: t.id,
     ts: dayToUnix(t.date),
     merchant: t.displayName,
     cents: -cents(t.amount), // Plaid positive-outflow → contract negative-outflow
     category: t.categoryId ?? "uncategorized",
     pending: t.pending,
-  }));
+  });
+  const transactions = getRecentTransactions(40).map(toTxn);
+
+  // This month and all of last month, in full. Forty rows is a glance; two
+  // whole months is enough to answer "what was that charge" and to total a
+  // month on the phone without the Mac. The month boundary is UTC, like every
+  // day stamp on the wire.
+  const today = new Date(now * 1000);
+  const ledgerFrom = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 1, 1))
+    .toISOString()
+    .slice(0, 10);
+  const ledger = searchTransactions({ dateFrom: ledgerFrom }, MAX_LEDGER_TXNS).map(toTxn);
 
   // Positions: Plaid holdings aggregated by ticker (option legs fold into
   // their underlying — exposure per name), plus manual holdings that carry a
@@ -134,12 +163,16 @@ export function buildReadModel(now = Math.floor(Date.now() / 1000), prices: Pric
     dayNow: number; // Σ qty·price   (rows with both prices)
     dayClose: number; // Σ qty·close
     sector: string | null;
+    // True while every dollar of this position is quantity × a unit price of
+    // this one symbol. An option leg or a fixed-value holding breaks it, and
+    // then the phone must not rescale the value by a live share price.
+    units: boolean;
   };
   const bySymbol = new Map<string, PosAcc>();
   const acc = (symbol: string): PosAcc => {
     let a = bySymbol.get(symbol);
     if (!a) {
-      a = { cents: 0, name: null, qty: null, pnl: 0, costed: true, dayNow: 0, dayClose: 0, sector: null };
+      a = { cents: 0, name: null, qty: null, pnl: 0, costed: true, dayNow: 0, dayClose: 0, sector: null, units: true };
       bySymbol.set(symbol, a);
     }
     return a;
@@ -154,7 +187,9 @@ export function buildReadModel(now = Math.floor(Date.now() / 1000), prices: Pric
     a.cents += cents(h.value);
     if (parsed) {
       a.qty = null; // options in the mix — suppress the share count
+      a.units = false;
     } else {
+      if (h.quantity == null || !h.ticker) a.units = false;
       a.name ??= h.securityName ?? null;
       if (h.quantity != null) a.qty = (a.qty ?? 0) + h.quantity;
       if (h.price != null && h.closePrice != null && h.quantity != null) {
@@ -173,6 +208,8 @@ export function buildReadModel(now = Math.floor(Date.now() / 1000), prices: Pric
     const a = acc(symbol);
     a.cents += cents(value);
     a.name ??= m.name ?? null;
+    // A fixed-value holding (no symbol, or no quantity) has no quote to follow.
+    if (!m.symbol || m.quantity == null) a.units = false;
     if (m.quantity != null) a.qty = (a.qty ?? 0) + m.quantity;
     if (m.costBasis == null) a.costed = false;
     else a.pnl += value - m.costBasis;
@@ -203,7 +240,26 @@ export function buildReadModel(now = Math.floor(Date.now() / 1000), prices: Pric
     ...(a.sector ? { sector: a.sector } : {}),
   }));
 
+  // The unit price each all-units position was valued at: value ÷ quantity, so
+  // rescaling by a live price reproduces quantity × live price exactly, whatever
+  // mix of bank, manual and imported rows made the position up.
+  const positionPx = [...bySymbol.entries()]
+    .filter(([, a]) => a.units && a.qty != null && a.qty > 0 && a.cents > 0)
+    .map(([symbol, a]) => ({ symbol, micros: Math.round((a.cents / 100 / (a.qty as number)) * 1_000_000) }))
+    .filter((p) => p.micros >= 1);
+
   const investments = buildInvestmentsModel(holdings, manual, optionLegs, now, prices, imported);
+
+  // All-inclusive net worth (accounts + manual + imported), matching the
+  // desktop headline. Without price histories, priced holdings ride at today's
+  // quote across the sparkline.
+  const off = inclusive ? null : getOffPlaid();
+  const netWorth = inclusive?.nw ?? (() => {
+    const base = getNetWorth();
+    const extra = offPlaidValue(off!, prices);
+    return { ...base, assets: base.assets + extra, net: base.net + extra };
+  })();
+  const netWorthSeries = inclusive?.series ?? withOffPlaid(getNetWorthSeries(), off!, {}, prices);
 
   // detectAnomalies already excludes dismissed/snoozed alert keys.
   const alerts = detectAnomalies().map((a) => ({
@@ -216,17 +272,26 @@ export function buildReadModel(now = Math.floor(Date.now() / 1000), prices: Pric
   return {
     now,
     appliedOpIds: getAppliedOpIds(),
-    netWorthCents: cents(getNetWorth().net),
-    netWorthSpark: getNetWorthSeries().map((p) => ({ d: dayToUnix(p.date), cents: cents(p.netWorth) })),
+    netWorthCents: cents(netWorth.net),
+    netWorthSpark: netWorthSeries.map((p) => ({ d: dayToUnix(p.date), cents: cents(p.netWorth) })),
     accounts,
     budgets,
     transactions,
+    ledger,
     positions,
+    positionPx,
     alerts,
     investments,
     spendByDay: getDailySpend(92).map((r) => ({ d: dayToUnix(r.date), cents: cents(r.spent) })),
     // What the desktop's Budgets pace line plots: budgeted categories only.
     budgetSpendByDay: getBudgetSpendByDay().map((r) => ({ d: dayToUnix(r.date), cents: cents(r.spent) })),
+    ...(hasFixed
+      ? {
+          flexibleSpendByDay: [...flexibleByDay.entries()]
+            .sort(([a], [b]) => (a < b ? -1 : 1))
+            .map(([date, spent]) => ({ d: dayToUnix(date), cents: cents(spent) })),
+        }
+      : {}),
     // ── Shared expenses (contract v2) ────────────────────────────────
     // Balances are netted here, on the desktop, and the phone renders the
     // result — it never has the ledger to recompute one from.
@@ -365,13 +430,12 @@ function buildInvestmentsModel(
     }
   }
 
-  const spark = db
-    .all<{ date: string; v: number }>(
-      sql`SELECT date, SUM(balance) AS v FROM balance_snapshots
-          WHERE type = 'investment'
-          GROUP BY date ORDER BY date ASC`,
-    )
-    .map((r) => ({ d: dayToUnix(r.date), cents: cents(Number(r.v)) }));
+  const spark = forwardFilledTotals(
+    db.all<SnapshotRow>(
+      sql`SELECT account_id AS accountId, date, balance FROM balance_snapshots
+          WHERE type = 'investment'`,
+    ),
+  ).map((p) => ({ d: dayToUnix(p.date), cents: cents(p.total) }));
 
   return {
     valueCents,
