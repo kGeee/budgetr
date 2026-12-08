@@ -17,16 +17,16 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "5.0"
     CODE_SIGN_STYLE: Automatic
-    # The real team — same one the Expo companion signs with (mobile/app.json),
-    # so both apps belong to one account. This was a placeholder matching no
-    # certificate on this machine, which is why the project would only build
-    # with signing switched off entirely.
+    # The team ID (the OU of the signing certificates, and the prefix on every
+    # provisioning profile). Not B9UFFWUAD8: that is the personal ID in the
+    # "Apple Development: … (B9UFFWUAD8)" certificate name, which is not a team
+    # and cannot sign for distribution.
     #
     # Automatic signing needs Xcode to be signed in (Xcode > Settings >
     # Accounts). Until it is, build with scripts/build-mac.sh, which signs
     # ad-hoc — enough to run locally, since the entitlements are sandbox +
     # network only.
-    DEVELOPMENT_TEAM: "B9UFFWUAD8"
+    DEVELOPMENT_TEAM: "7CK43PG7GZ"
 
 targets:
   Budgetr:
@@ -65,7 +65,8 @@ targets:
           - fetch
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.budgetr.app
+        # com.budgetr.app belongs to another developer and cannot be registered.
+        PRODUCT_BUNDLE_IDENTIFIER: dev.budgetr.ios
         PRODUCT_NAME: Budgetr
         GENERATE_INFOPLIST_FILE: YES
         # The sandbox entitlements are macOS-only. An iOS build carrying them

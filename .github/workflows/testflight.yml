@@ -10,7 +10,7 @@
 #   ASC_ISSUER_ID   the issuer ID
 #   ASC_KEY_P8      the full contents of AuthKey_<ID>.p8
 #
-# The App Store Connect app record for the bundle ID (com.budgetr.app unless
+# The App Store Connect app record for the bundle ID (dev.budgetr.ios unless
 # overridden) has to exist first: Apps > + > New App, once.
 name: TestFlight
 
@@ -19,7 +19,7 @@ on:
     inputs:
       bundle_id:
         description: Bundle identifier of the App Store Connect app record
-        default: com.budgetr.app
+        default: dev.budgetr.ios
   push:
     tags: ["ios-v*"]
 
@@ -51,7 +51,7 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_PATH: ${{ runner.temp }}/asc/AuthKey.p8
-          BUNDLE_ID: ${{ inputs.bundle_id || 'com.budgetr.app' }}
+          BUNDLE_ID: ${{ inputs.bundle_id || 'dev.budgetr.ios' }}
           # BUILD_NUMBER is left to the script's UTC stamp, so builds uploaded
           # from here and from a desk Mac share one increasing sequence.
         run: scripts/testflight.sh

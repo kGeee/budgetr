@@ -405,11 +405,11 @@
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
 					32A9213D4C517241A7672EBE = {
-						DevelopmentTeam = B9UFFWUAD8;
+						DevelopmentTeam = 7CK43PG7GZ;
 						ProvisioningStyle = Automatic;
 					};
 					57A57B0C05FDEC9F7EE049F2 = {
-						DevelopmentTeam = B9UFFWUAD8;
+						DevelopmentTeam = 7CK43PG7GZ;
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -581,7 +581,7 @@
 				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = dwarf;
-				DEVELOPMENT_TEAM = B9UFFWUAD8;
+				DEVELOPMENT_TEAM = 7CK43PG7GZ;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
@@ -654,7 +654,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.budgetr.app;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.budgetr.ios;
 				PRODUCT_NAME = Budgetr;
 				SDKROOT = auto;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
@@ -702,7 +702,7 @@
 				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				DEVELOPMENT_TEAM = B9UFFWUAD8;
+				DEVELOPMENT_TEAM = 7CK43PG7GZ;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
@@ -748,7 +748,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.budgetr.app;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.budgetr.ios;
 				PRODUCT_NAME = Budgetr;
 				SDKROOT = auto;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
