@@ -9,6 +9,10 @@ import {
   MAX_APPLIED_OP_IDS,
   MAX_CATEGORIES,
   MAX_PEOPLE,
+  MAX_RECAPS,
+  MAX_RECAP_MONTHS,
+  MAX_RECAP_POINTS,
+  MAX_RECAP_ROWS,
   MAX_SCAN_RESULTS,
   MAX_SETTLE_SUGGESTIONS,
   MAX_SHARED,
@@ -24,6 +28,8 @@ import {
   type AlertKind,
   type BudgetState,
   type InvestmentsSummary,
+  type RecapRow,
+  type RecapSummary,
   type SparkPoint,
   type Summary,
 } from './contracts.js';
@@ -99,6 +105,9 @@ export interface DesktopReadModel {
     cents: number;
     detail: string;
   }>;
+  // Year / quarter recaps, already in contract shape apart from bounds and
+  // rounding (figures may be float cents on input).
+  recaps?: RecapSummary[];
   scans?: Array<{
     opId: string;
     txnId: string;
@@ -375,6 +384,7 @@ export function buildSummary(model: DesktopReadModel): Summary {
             })),
         }
       : {}),
+    ...(model.recaps?.length ? { recaps: model.recaps.slice(0, MAX_RECAPS).map(buildRecap) } : {}),
     ...(model.categories
       ? {
           categories: model.categories.slice(0, MAX_CATEGORIES).map((c) => ({
@@ -389,4 +399,85 @@ export function buildSummary(model: DesktopReadModel): Summary {
 
   assertValidSummary(summary); // generation is also the trust edge
   return summary;
+}
+
+/** Evenly thin to at most `max` points, always keeping both ends. */
+function thinTo<T>(xs: T[], max: number): T[] {
+  if (xs.length <= max) return xs;
+  return Array.from({ length: max }, (_, i) => xs[Math.round((i * (xs.length - 1)) / (max - 1))]!);
+}
+
+/** Rebuilt key by key so nothing beyond the contract shape rides along. */
+function buildRecap(r: RecapSummary): RecapSummary {
+  const at = `recap ${r.key}`;
+  const int = (n: number) => Math.round(n);
+  const rows = (xs: RecapRow[]): RecapRow[] =>
+    xs.slice(0, MAX_RECAP_ROWS).map((x) => ({
+      name: x.name,
+      cents: int(x.cents),
+      ...(x.count !== undefined ? { count: Math.max(0, Math.trunc(x.count)) } : {}),
+    }));
+  const pt = (p: { d: number; cents: number }) => ({ d: seconds(p.d, at), cents: int(p.cents) });
+  const leader = (x: { symbol: string; bp: number }) => ({ symbol: x.symbol, bp: int(x.bp) });
+  return {
+    key: r.key,
+    label: r.label,
+    kind: r.kind,
+    from: seconds(r.from, at),
+    to: seconds(r.to, at),
+    days: Math.max(1, Math.trunc(r.days)),
+    inProgress: Boolean(r.inProgress),
+    spentCents: int(r.spentCents),
+    earnedCents: int(r.earnedCents),
+    txCount: Math.max(0, Math.trunc(r.txCount)),
+    accountsCount: Math.max(0, Math.trunc(r.accountsCount)),
+    ...(r.savingsBp !== undefined ? { savingsBp: int(r.savingsBp) } : {}),
+    months: r.months
+      .slice(-MAX_RECAP_MONTHS)
+      .map((m) => ({ m: m.m, spentCents: int(m.spentCents), earnedCents: int(m.earnedCents) })),
+    ...(r.biggestDay ? { biggestDay: pt(r.biggestDay) } : {}),
+    categories: rows(r.categories),
+    merchants: rows(r.merchants),
+    ...(r.change
+      ? {
+          change: {
+            prevLabel: r.change.prevLabel,
+            prevCents: int(r.change.prevCents),
+            deltaCents: int(r.change.deltaCents),
+            movers: rows(r.change.movers),
+          },
+        }
+      : {}),
+    ...(r.portfolio
+      ? {
+          portfolio: {
+            bp: int(r.portfolio.bp),
+            ...(r.portfolio.spyBp !== undefined ? { spyBp: int(r.portfolio.spyBp) } : {}),
+            ...(r.portfolio.best ? { best: leader(r.portfolio.best) } : {}),
+            ...(r.portfolio.worst ? { worst: leader(r.portfolio.worst) } : {}),
+            dividendsCents: int(r.portfolio.dividendsCents),
+            optionsClosed: Math.max(0, Math.trunc(r.portfolio.optionsClosed)),
+            optionsWins: Math.max(0, Math.trunc(r.portfolio.optionsWins)),
+            buys: Math.max(0, Math.trunc(r.portfolio.buys)),
+            sells: Math.max(0, Math.trunc(r.portfolio.sells)),
+            series: thinTo(r.portfolio.series, MAX_RECAP_POINTS).map((p) => ({
+              d: seconds(p.d, at),
+              bp: int(p.bp),
+              ...(p.spyBp !== undefined ? { spyBp: int(p.spyBp) } : {}),
+            })),
+          },
+        }
+      : {}),
+    ...(r.netWorth
+      ? {
+          netWorth: {
+            startCents: int(r.netWorth.startCents),
+            endCents: int(r.netWorth.endCents),
+            spark: thinTo(r.netWorth.spark, MAX_RECAP_POINTS).map(pt),
+            ...(r.netWorth.milestone ? { milestone: pt(r.netWorth.milestone) } : {}),
+          },
+        }
+      : {}),
+    persona: { title: r.persona.title, line: r.persona.line },
+  };
 }

@@ -13,6 +13,7 @@ import { assertValidOutbox, buildSummary, type OutboxBatch } from "@budgetr/core
 import { fromBase64, open, seal, type Envelope } from "@budgetr/sync-crypto";
 import { buildReadModel } from "./read-model";
 import { loadInclusiveNetWorth } from "@/lib/net-worth";
+import { loadRecaps } from "./recap-summary";
 import { applyOps } from "./ops";
 import { processScans } from "./scans";
 import {
@@ -84,7 +85,13 @@ export async function syncNow(): Promise<SyncResult> {
     // last close, which the synchronous read model can't fetch itself. A
     // price-feed failure degrades to stored values rather than failing sync.
     const inclusive = await loadInclusiveNetWorth().catch(() => undefined);
-    const summary = buildSummary(buildReadModel(undefined, inclusive?.prices ?? {}, inclusive));
+    // Recaps are worked out from the whole ledger and cached; a failure there
+    // only leaves the phone without the recap, never without a summary.
+    const recaps = await loadRecaps().catch(() => undefined);
+    const summary = buildSummary({
+      ...buildReadModel(undefined, inclusive?.prices ?? {}, inclusive),
+      ...(recaps ? { recaps } : {}),
+    });
     const hash = createHash("sha256").update(JSON.stringify({ ...summary, asOf: 0 })).digest("hex");
     if (hash !== getLastPushedHash() || mutated > 0) {
       const putRes = await fetch(`${base}/summary`, {

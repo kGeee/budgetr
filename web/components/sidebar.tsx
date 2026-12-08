@@ -15,6 +15,7 @@ import {
   Settings,
   Landmark,
   Users,
+  Sparkles,
   type LucideIcon,
 } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
@@ -55,6 +56,7 @@ const ledgerGroup = {
   items: [
     { href: "/accounts", label: "Accounts", icon: Landmark },
     { href: "/shared", label: "Shared", icon: Users },
+    { href: "/recap", label: "Recap", icon: Sparkles },
   ],
 };
 

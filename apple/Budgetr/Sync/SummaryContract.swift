@@ -107,6 +107,100 @@ struct Summary: Codable, Equatable {
     /// The newest outbox the Mac applies; nil from a Mac that predates the
     /// field, which reads v2 only. Gates what the phone sends (`OutboxContract.partition`).
     var outboxVersion: Int? = nil
+    /// Year / quarter recaps, newest first. Every figure is the Mac's; nil from
+    /// a Mac that predates the field.
+    var recaps: [Recap]? = nil
+
+    /// One period "in review". Percentages travel as basis points.
+    struct Recap: Codable, Equatable, Identifiable {
+        var id: String { key }
+        /// "2026" or "2026-Q4".
+        let key: String
+        let label: String
+        /// year | quarter
+        let kind: String
+        /// The part of the period the ledger covers, unix seconds at 00:00 UTC.
+        let from: Int
+        let to: Int
+        let days: Int
+        let inProgress: Bool
+        let spentCents: Int
+        let earnedCents: Int
+        let txCount: Int
+        let accountsCount: Int
+        /// Share of income kept; nil with no income recorded.
+        let savingsBp: Int?
+        let months: [Month]
+        let biggestDay: SparkPoint?
+        /// Descending, the tail folded into one line.
+        let categories: [Row]
+        let merchants: [Row]
+        /// Against the prior period; nil when that period has no spending.
+        let change: Change?
+        let portfolio: Portfolio?
+        let netWorth: Worth?
+        let persona: Persona
+
+        struct Month: Codable, Equatable {
+            /// "2026-09"
+            let m: String
+            let spentCents: Int
+            let earnedCents: Int
+        }
+
+        struct Row: Codable, Equatable {
+            let name: String
+            /// Signed for movers: positive = spent more.
+            let cents: Int
+            let count: Int?
+        }
+
+        struct Change: Codable, Equatable {
+            let prevLabel: String
+            let prevCents: Int
+            let deltaCents: Int
+            let movers: [Row]
+        }
+
+        struct Leader: Codable, Equatable {
+            let symbol: String
+            let bp: Int
+        }
+
+        struct ReturnPoint: Codable, Equatable {
+            let d: Int
+            let bp: Int
+            let spyBp: Int?
+        }
+
+        struct Portfolio: Codable, Equatable {
+            /// Time-weighted return over the window.
+            let bp: Int
+            /// The S&P 500 over the same dates.
+            let spyBp: Int?
+            let best: Leader?
+            let worst: Leader?
+            let dividendsCents: Int
+            let optionsClosed: Int
+            let optionsWins: Int
+            let buys: Int
+            let sells: Int
+            let series: [ReturnPoint]
+        }
+
+        struct Worth: Codable, Equatable {
+            let startCents: Int
+            let endCents: Int
+            let spark: [SparkPoint]
+            /// The largest round figure crossed, and the day it happened.
+            let milestone: SparkPoint?
+        }
+
+        struct Persona: Codable, Equatable {
+            let title: String
+            let line: String
+        }
+    }
 
     struct Person: Codable, Equatable, Identifiable {
         let id: String
