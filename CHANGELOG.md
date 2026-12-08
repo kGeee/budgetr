@@ -7,6 +7,34 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.17.0] — 2026-12-07
+
+The recap: your year and each quarter in review, built from the real ledger.
+
+**Upgrade note:** the phone shows a recap only once this desktop version is
+running and has synced. The recap on the phone needs the native iOS build
+1.0.0 (261208) or later; older companions ignore it and keep working.
+
+### Added
+
+- **Recap.** A new page under Ledger tells the story of a year or a quarter:
+  what you spent and earned, the months side by side, your biggest day, top
+  categories and merchants, what moved against the period before, how the
+  portfolio did (against the S&P 500, with best and worst positions, dividends
+  and closed options), where net worth started and ended, and how many months
+  stayed under budget. On a wide screen it is a full page; on a narrow one it
+  plays as a story. A period still in progress says so.
+- **The recap on the phone.** The Mac sends up to six recaps (the year and
+  recent quarters) with each sync, and the companion plays them as a
+  full-screen story from a card on Today, with a receipt you can share.
+  Figures are computed on the Mac; the phone only draws them.
+
+### Fixed
+
+- **The iOS app can be signed for TestFlight.** The project named a team ID
+  that was not a team and a bundle ID that belongs to another developer. It
+  now signs as `dev.budgetr.ios`.
+
 ## [0.16.3] — 2026-11-24
 
 ### Fixed
