@@ -180,7 +180,112 @@ enum CompanionDemo {
         let monthTotal = max(1, thisMonth.reduce(0) { $0 + $1.cents })
         let budgeted = budgets.reduce(0) { $0 + $1.spentCents }
         summary.budgetSpendByDay = thisMonth.map { .init(d: $0.d, cents: $0.cents * budgeted / monthTotal) }
+        summary.recaps = recaps(todaySec: todaySec, worth: worth)
         return summary
+    }
+
+    /// The year so far and its latest quarter, with every section present.
+    private static func recaps(todaySec: Int, worth: Int) -> [Summary.Recap] {
+        let cal = CompanionModel.utc
+        let day = 86_400
+        let today = Date(timeIntervalSince1970: TimeInterval(todaySec))
+        let year = cal.component(.year, from: today)
+        let month = cal.component(.month, from: today)
+        let quarter = (month - 1) / 3 + 1
+
+        func start(_ m: Int) -> Int {
+            Int((cal.date(from: DateComponents(year: year, month: m, day: 1)) ?? today).timeIntervalSince1970)
+        }
+        func months(_ range: ClosedRange<Int>) -> [Summary.Recap.Month] {
+            let spent = [612_400, 548_900, 701_250, 590_300, 644_800, 823_100, 575_600, 668_200, 891_600, 602_700, 634_100, 318_400]
+            return range.map { m in
+                .init(m: String(format: "%04d-%02d", year, m), spentCents: spent[m - 1], earnedCents: m == month ? 412_500 : 825_000)
+            }
+        }
+        func series(from: Int, end: Int, spyEnd: Int) -> [Summary.Recap.ReturnPoint] {
+            let n = 36
+            return (0..<n).map { i in
+                let t = Double(i) / Double(n - 1)
+                let wobble = sin(t * 11) * 140 * (1 - t * 0.4)
+                return .init(
+                    d: from + (todaySec - from) * i / (n - 1),
+                    bp: i == 0 ? 0 : Int(t * Double(end) + wobble),
+                    spyBp: i == 0 ? 0 : Int(t * Double(spyEnd) + wobble * 0.6)
+                )
+            }
+        }
+        func spark(from: Int, startCents: Int) -> [Summary.SparkPoint] {
+            let n = 36
+            return (0..<n).map { i in
+                let t = Double(i) / Double(n - 1)
+                return .init(d: from + (todaySec - from) * i / (n - 1),
+                             cents: startCents + Int(t * Double(worth - startCents) + sin(t * 9) * 380_000 * (1 - t)))
+            }
+        }
+        func recap(key: String, label: String, kind: String, range: ClosedRange<Int>, prev: String?) -> Summary.Recap {
+            let ms = months(range)
+            let spent = ms.reduce(0) { $0 + $1.spentCents }
+            let earned = ms.reduce(0) { $0 + $1.earnedCents }
+            let from = start(range.lowerBound)
+            let yearly = kind == "year"
+            let startWorth = worth - (yearly ? 7_230_000 : 2_140_000)
+            return .init(
+                key: key, label: label, kind: kind,
+                from: from, to: todaySec, days: (todaySec - from) / day + 1, inProgress: true,
+                spentCents: spent, earnedCents: earned,
+                txCount: yearly ? 1_284 : 318, accountsCount: 7,
+                savingsBp: earned > 0 ? (earned - spent) * 10_000 / earned : nil,
+                months: ms,
+                biggestDay: .init(d: from + 40 * day, cents: 245_000),
+                categories: [
+                    .init(name: "Rent & Utilities", cents: spent * 38 / 100, count: nil),
+                    .init(name: "Food & Drink", cents: spent * 21 / 100, count: nil),
+                    .init(name: "Travel", cents: spent * 14 / 100, count: nil),
+                    .init(name: "Shopping", cents: spent * 12 / 100, count: nil),
+                    .init(name: "Transportation", cents: spent * 8 / 100, count: nil),
+                    .init(name: "Everything else", cents: spent * 7 / 100, count: nil),
+                ],
+                merchants: [
+                    .init(name: "Parkline Apartments", cents: spent * 33 / 100, count: yearly ? 12 : 3),
+                    .init(name: "Whole Foods Market", cents: spent * 9 / 100, count: yearly ? 96 : 24),
+                    .init(name: "Delta Air Lines", cents: spent * 7 / 100, count: yearly ? 8 : 2),
+                    .init(name: "Amazon", cents: spent * 5 / 100, count: yearly ? 71 : 19),
+                    .init(name: "Blue Bottle Coffee", cents: spent * 2 / 100, count: yearly ? 142 : 37),
+                ],
+                change: prev.map {
+                    .init(prevLabel: $0, prevCents: spent + 184_000, deltaCents: -184_000, movers: [
+                        .init(name: "Travel", cents: -184_000, count: nil),
+                        .init(name: "Shopping", cents: 62_000, count: nil),
+                        .init(name: "Food & Drink", cents: -41_500, count: nil),
+                        .init(name: "Entertainment", cents: 18_200, count: nil),
+                    ])
+                },
+                portfolio: .init(
+                    bp: yearly ? 1_840 : 610, spyBp: yearly ? 1_510 : 540,
+                    best: .init(symbol: "NVDA", bp: yearly ? 6_420 : 1_910),
+                    worst: .init(symbol: "DIS", bp: yearly ? -1_130 : -480),
+                    dividendsCents: yearly ? 184_300 : 46_100,
+                    optionsClosed: yearly ? 14 : 4, optionsWins: yearly ? 9 : 3,
+                    buys: yearly ? 31 : 8, sells: yearly ? 9 : 2,
+                    series: series(from: from, end: yearly ? 1_840 : 610, spyEnd: yearly ? 1_510 : 540)
+                ),
+                netWorth: .init(
+                    startCents: startWorth, endCents: worth,
+                    spark: spark(from: from, startCents: startWorth),
+                    milestone: yearly ? .init(d: from + 200 * day, cents: (worth / 2_500_000) * 2_500_000) : nil
+                ),
+                persona: yearly
+                    ? .init(title: "Index Beater", line: "3.3 points ahead of the S&P 500.")
+                    : .init(title: "Steady Compounder", line: "Saved steadily and kept buying.")
+            )
+        }
+
+        let qStart = (quarter - 1) * 3 + 1
+        return [
+            recap(key: "\(year)", label: "\(year)", kind: "year", range: 1...month, prev: nil),
+            recap(key: "\(year)-Q\(quarter)", label: "Q\(quarter) \(year)", kind: "quarter", range: qStart...month,
+                  prev: quarter > 1 ? "Q\(quarter - 1)" : "Q4 \(year - 1)"),
+        ]
     }
 }
 

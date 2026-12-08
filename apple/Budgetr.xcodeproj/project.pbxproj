@@ -19,6 +19,7 @@
 		13DC083EDF53079FB6FA9788 /* CompanionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3E3A8F064194CE549BE946E /* CompanionStore.swift */; };
 		161B200F233236602CA49E73 /* CategoryStyles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DADE8CC6477934EB89003DC /* CategoryStyles.swift */; };
 		164E10C45E73D7ED2137C3AF /* ProxyClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3707E0930386EEF308DD0C74 /* ProxyClient.swift */; };
+		189B9EEC9CA7F1CE21C137F7 /* RecapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B465120F28ADD067C84E00A5 /* RecapView.swift */; };
 		25CC959F2EB7CB9127037670 /* MonthSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB8445158F976B9B9F19F4DD /* MonthSummary.swift */; };
 		2B189FEF11A98A688FE92B4D /* SecretBox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93D24AB9C2A54F8B03BF2674 /* SecretBox.swift */; };
 		31B85DF883C4E6BF7E9D8457 /* AppCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = BADF462CADCE7DEA792E49E5 /* AppCrypto.swift */; };
@@ -45,6 +46,7 @@
 		6E52B86EB6355C9A672F21DE /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 1A32B035A73B0D0E5E39C625 /* Assets.xcassets */; };
 		703331D7DFA141D931547A07 /* ReceiptTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 139FE188580BFB78DAD99590 /* ReceiptTests.swift */; };
 		77C725CD08FCDED583A6DB2C /* Screen.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB493C8F4F78C5B27F691BDA /* Screen.swift */; };
+		787F10C93E3DA63DBA7E3C7F /* RecapTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37DAA7E865A1ACE2602A2C48 /* RecapTests.swift */; };
 		7DF04DFB42B72B474C279390 /* FontLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = D40FE536D2DA9661A2915088 /* FontLoader.swift */; };
 		7EA1CDF7ECFB52800C93FD11 /* ImportRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CBE9E33294F03C104208089 /* ImportRunner.swift */; };
 		7ECD57F02655287DE6B63EDA /* HankenGrotesk_400Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 095A5D5AB2A6FE5B19718A63 /* HankenGrotesk_400Regular.ttf */; };
@@ -95,6 +97,7 @@
 		2D3D69E80610EB85EB1975EF /* Outbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Outbox.swift; sourceTree = "<group>"; };
 		36AEB5D68A7FE1B1131C2FC6 /* SharedEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedEntry.swift; sourceTree = "<group>"; };
 		3707E0930386EEF308DD0C74 /* ProxyClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProxyClient.swift; sourceTree = "<group>"; };
+		37DAA7E865A1ACE2602A2C48 /* RecapTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecapTests.swift; sourceTree = "<group>"; };
 		3A373F1B5D9EDB3618E9FE54 /* DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardView.swift; sourceTree = "<group>"; };
 		421C657E1F02C73181B7361E /* HankenGrotesk_600SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = HankenGrotesk_600SemiBold.ttf; sourceTree = "<group>"; };
 		46FA8EB2F73B59E24E6278A5 /* VendorGrouping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VendorGrouping.swift; sourceTree = "<group>"; };
@@ -128,6 +131,7 @@
 		A3E3A8F064194CE549BE946E /* CompanionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionStore.swift; sourceTree = "<group>"; };
 		A7565C6513995769AFBA5350 /* Receipt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Receipt.swift; sourceTree = "<group>"; };
 		B040CF24E9A61EE1B3421A53 /* PositionDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PositionDetailView.swift; sourceTree = "<group>"; };
+		B465120F28ADD067C84E00A5 /* RecapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecapView.swift; sourceTree = "<group>"; };
 		BADF462CADCE7DEA792E49E5 /* AppCrypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppCrypto.swift; sourceTree = "<group>"; };
 		BCA45997321AFEBA24701B7F /* AppShell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppShell.swift; sourceTree = "<group>"; };
 		C03F4080CE879F5EFD02A6FF /* AccountsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountsView.swift; sourceTree = "<group>"; };
@@ -206,6 +210,7 @@
 			isa = PBXGroup;
 			children = (
 				9241368E862AC8FA8A16C097 /* MonthSummaryTests.swift */,
+				37DAA7E865A1ACE2602A2C48 /* RecapTests.swift */,
 				139FE188580BFB78DAD99590 /* ReceiptTests.swift */,
 				F756300171D848D20D2CD8FC /* SyncTests.swift */,
 			);
@@ -266,6 +271,7 @@
 				FEA05924AFE2E530192A3BF0 /* CompanionScreens.swift */,
 				F8910B32E8D0FD12FBC60897 /* PairingView.swift */,
 				B040CF24E9A61EE1B3421A53 /* PositionDetailView.swift */,
+				B465120F28ADD067C84E00A5 /* RecapView.swift */,
 				981B1C133B91856B24256F65 /* ReceiptCapture.swift */,
 				36AEB5D68A7FE1B1131C2FC6 /* SharedEntry.swift */,
 				9DC619FD88BC1C99A43F1D33 /* SharedView.swift */,
@@ -433,6 +439,7 @@
 				10227747354BE166B78FCEFF /* MonthSummaryTests.swift in Sources */,
 				BB888E4C7C9BAFBCFEA9614C /* Outbox.swift in Sources */,
 				813D57A9DC58F73C0759D721 /* Pairing.swift in Sources */,
+				787F10C93E3DA63DBA7E3C7F /* RecapTests.swift in Sources */,
 				A752A428C0C68642B4EB9872 /* Receipt.swift in Sources */,
 				703331D7DFA141D931547A07 /* ReceiptTests.swift in Sources */,
 				2B189FEF11A98A688FE92B4D /* SecretBox.swift in Sources */,
@@ -479,6 +486,7 @@
 				32B2CDB63243DADD775957EF /* PersistenceController.swift in Sources */,
 				3A0A899AF945D77606AAB0A8 /* PositionDetailView.swift in Sources */,
 				164E10C45E73D7ED2137C3AF /* ProxyClient.swift in Sources */,
+				189B9EEC9CA7F1CE21C137F7 /* RecapView.swift in Sources */,
 				8049828C088F4890FFB8226E /* Receipt.swift in Sources */,
 				0BA7FA90FB1075E293BCF381 /* ReceiptCapture.swift in Sources */,
 				5B59D7CEAABDFD9B543FE639 /* RecurringView.swift in Sources */,

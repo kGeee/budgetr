@@ -258,6 +258,7 @@ struct CompanionSpendingView: View {
     @State private var openCategory: CompanionModel.CategorySpend?
     @State private var showingWallet = false
     @State private var showingAll = false
+    @State private var showingRecap = false
 
     var body: some View {
         let month = CompanionModel.Month()
@@ -284,6 +285,7 @@ struct CompanionSpendingView: View {
         .sheet(isPresented: $showingWallet) {
             if let s { WalletSheet(summary: s) }
         }
+        .recapCover(isPresented: $showingRecap, recaps: s?.recaps ?? [])
     }
 
     private func eyebrow(_ month: CompanionModel.Month) -> String {
@@ -340,6 +342,10 @@ struct CompanionSpendingView: View {
             )
         }
         .rise(1)
+
+        if let recap = s.recaps?.first {
+            RecapEntryCard(recap: recap) { showingRecap = true }.rise(2)
+        }
 
         chartCard(totals: totals, pace: CompanionModel.budgetTotals(s, month: month), rows: rows, limit: limit, month: month).rise(2)
 

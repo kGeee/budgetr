@@ -18,6 +18,10 @@ import {
   type OutboxBatch,
   type Summary,
   MAX_RECEIPT_BYTES,
+  MAX_RECAPS,
+  MAX_RECAP_MONTHS,
+  MAX_RECAP_POINTS,
+  MAX_RECAP_ROWS,
 } from './contracts.js';
 
 export class ContractValidationError extends Error {
@@ -101,6 +105,99 @@ function validateSpark(x: unknown, path: string): void {
     req(p.d > prevD, `${pp}.d`, 'spark must be strictly ascending by day');
     prevD = p.d as number;
   });
+}
+
+function validateRecapRows(x: unknown, path: string): void {
+  reqArr(x, path);
+  req(x.length <= MAX_RECAP_ROWS, path, `at most ${MAX_RECAP_ROWS}`);
+  x.forEach((row, i) => {
+    const pp = `${path}[${i}]`;
+    req(isRecord(row), pp, 'must be an object');
+    reqStr(row.name, `${pp}.name`);
+    reqInt(row.cents, `${pp}.cents`);
+    if (row.count !== undefined) reqInt(row.count, `${pp}.count`);
+  });
+}
+
+function validatePoint(x: unknown, path: string): void {
+  req(isRecord(x), path, 'must be an object');
+  reqInt(x.d, `${path}.d`);
+  reqInt(x.cents, `${path}.cents`);
+}
+
+function validateRecap(r: unknown, path: string): void {
+  req(isRecord(r), path, 'must be an object');
+  reqStr(r.key, `${path}.key`);
+  reqStr(r.label, `${path}.label`);
+  req(r.kind === 'year' || r.kind === 'quarter', `${path}.kind`, 'must be year or quarter');
+  for (const k of ['from', 'to', 'days', 'spentCents', 'earnedCents', 'txCount', 'accountsCount'] as const) {
+    reqInt(r[k], `${path}.${k}`);
+  }
+  req(typeof r.inProgress === 'boolean', `${path}.inProgress`, 'must be a boolean');
+  if (r.savingsBp !== undefined) reqInt(r.savingsBp, `${path}.savingsBp`);
+
+  reqArr(r.months, `${path}.months`);
+  req(r.months.length <= MAX_RECAP_MONTHS, `${path}.months`, `at most ${MAX_RECAP_MONTHS}`);
+  r.months.forEach((m, i) => {
+    const pp = `${path}.months[${i}]`;
+    req(isRecord(m), pp, 'must be an object');
+    req(typeof m.m === 'string' && /^\d{4}-\d{2}$/.test(m.m), `${pp}.m`, 'must be YYYY-MM');
+    reqInt(m.spentCents, `${pp}.spentCents`);
+    reqInt(m.earnedCents, `${pp}.earnedCents`);
+  });
+  if (r.biggestDay !== undefined) validatePoint(r.biggestDay, `${path}.biggestDay`);
+  validateRecapRows(r.categories, `${path}.categories`);
+  validateRecapRows(r.merchants, `${path}.merchants`);
+
+  if (r.change !== undefined) {
+    const c = r.change;
+    req(isRecord(c), `${path}.change`, 'must be an object');
+    reqStr(c.prevLabel, `${path}.change.prevLabel`);
+    reqInt(c.prevCents, `${path}.change.prevCents`);
+    reqInt(c.deltaCents, `${path}.change.deltaCents`);
+    validateRecapRows(c.movers, `${path}.change.movers`);
+  }
+
+  if (r.portfolio !== undefined) {
+    const p = r.portfolio;
+    const pp = `${path}.portfolio`;
+    req(isRecord(p), pp, 'must be an object');
+    for (const k of ['bp', 'dividendsCents', 'optionsClosed', 'optionsWins', 'buys', 'sells'] as const) {
+      reqInt(p[k], `${pp}.${k}`);
+    }
+    if (p.spyBp !== undefined) reqInt(p.spyBp, `${pp}.spyBp`);
+    for (const k of ['best', 'worst'] as const) {
+      const x = p[k];
+      if (x === undefined) continue;
+      req(isRecord(x), `${pp}.${k}`, 'must be an object');
+      reqStr(x.symbol, `${pp}.${k}.symbol`);
+      reqInt(x.bp, `${pp}.${k}.bp`);
+    }
+    reqArr(p.series, `${pp}.series`);
+    req(p.series.length <= MAX_RECAP_POINTS, `${pp}.series`, `at most ${MAX_RECAP_POINTS}`);
+    p.series.forEach((pt, i) => {
+      const sp = `${pp}.series[${i}]`;
+      req(isRecord(pt), sp, 'must be an object');
+      reqInt(pt.d, `${sp}.d`);
+      reqInt(pt.bp, `${sp}.bp`);
+      if (pt.spyBp !== undefined) reqInt(pt.spyBp, `${sp}.spyBp`);
+    });
+  }
+
+  if (r.netWorth !== undefined) {
+    const n = r.netWorth;
+    const np = `${path}.netWorth`;
+    req(isRecord(n), np, 'must be an object');
+    reqInt(n.startCents, `${np}.startCents`);
+    reqInt(n.endCents, `${np}.endCents`);
+    validateSpark(n.spark, `${np}.spark`);
+    req((n.spark as unknown[]).length <= MAX_RECAP_POINTS, `${np}.spark`, `at most ${MAX_RECAP_POINTS}`);
+    if (n.milestone !== undefined) validatePoint(n.milestone, `${np}.milestone`);
+  }
+
+  req(isRecord(r.persona), `${path}.persona`, 'must be an object');
+  reqStr(r.persona.title, `${path}.persona.title`);
+  reqStr(r.persona.line, `${path}.persona.line`);
 }
 
 export function assertValidSummary(s: unknown): asserts s is Summary {
@@ -249,6 +346,12 @@ export function assertValidSummary(s: unknown): asserts s is Summary {
       reqInt(sg.cents, `${path}.cents`);
       reqStr(sg.detail, `${path}.detail`);
     });
+  }
+
+  if (s.recaps !== undefined) {
+    reqArr(s.recaps, '$.recaps');
+    req(s.recaps.length <= MAX_RECAPS, '$.recaps', `at most ${MAX_RECAPS}`);
+    s.recaps.forEach((r, i) => validateRecap(r, `$.recaps[${i}]`));
   }
 
   if (s.scans !== undefined) {

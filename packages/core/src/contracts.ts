@@ -81,6 +81,80 @@ export interface Summary {
    * otherwise. Absent = a desktop from before the field, which reads v2 only.
    */
   outboxVersion?: number;
+  /**
+   * Year / quarter "in review" stories, newest first; ≤ MAX_RECAPS. Each is a
+   * finished set of display figures the desktop worked out from the whole
+   * ledger — the phone only lays them out. Optional: older desktops omit it.
+   */
+  recaps?: RecapSummary[];
+}
+
+/** One period's recap. Percentages travel as basis points (integers). */
+export interface RecapSummary {
+  key: string; // "2026" | "2026-Q4"
+  label: string; // "2026" | "Q4 2026"
+  kind: 'year' | 'quarter';
+  from: number; // unix seconds (day) — the part of the period the ledger covers
+  to: number;
+  days: number;
+  inProgress: boolean;
+  spentCents: number;
+  earnedCents: number;
+  txCount: number;
+  accountsCount: number;
+  /** Share of income kept, basis points; absent with no income recorded. */
+  savingsBp?: number;
+  months: RecapMonth[]; // ascending; ≤ MAX_RECAP_MONTHS
+  /** The heaviest spending day. */
+  biggestDay?: SparkPoint;
+  categories: RecapRow[]; // descending; ≤ MAX_RECAP_ROWS, tail folded into one line
+  merchants: RecapRow[]; // descending; ≤ MAX_RECAP_ROWS
+  /** Against the prior period; absent when that period has no spending. */
+  change?: {
+    prevLabel: string;
+    prevCents: number;
+    deltaCents: number; // signed: positive = spent more
+    movers: RecapRow[]; // signed cents, biggest swing first; ≤ MAX_RECAP_ROWS
+  };
+  portfolio?: {
+    bp: number; // time-weighted return over the window
+    spyBp?: number; // S&P 500 over the same dates
+    best?: { symbol: string; bp: number };
+    worst?: { symbol: string; bp: number };
+    dividendsCents: number;
+    optionsClosed: number;
+    optionsWins: number;
+    buys: number;
+    sells: number;
+    series: RecapReturnPoint[]; // ascending; ≤ MAX_RECAP_POINTS
+  };
+  netWorth?: {
+    startCents: number;
+    endCents: number;
+    spark: SparkPoint[]; // ascending; ≤ MAX_RECAP_POINTS
+    /** The largest round figure crossed, and the day it happened. */
+    milestone?: SparkPoint;
+  };
+  persona: { title: string; line: string };
+}
+
+export interface RecapMonth {
+  m: string; // "2026-09"
+  spentCents: number;
+  earnedCents: number;
+}
+
+export interface RecapRow {
+  name: string;
+  cents: number;
+  /** Purchases, for merchants. */
+  count?: number;
+}
+
+export interface RecapReturnPoint {
+  d: number; // unix seconds (day)
+  bp: number; // cumulative return since the window opened
+  spyBp?: number;
 }
 
 export interface ScanResultSummary {
@@ -361,6 +435,10 @@ export const MAX_PEOPLE = 32;
 export const MAX_SHARED = 40;
 export const MAX_SETTLE_SUGGESTIONS = 10;
 export const MAX_SCAN_RESULTS = 5;
+export const MAX_RECAPS = 6;
+export const MAX_RECAP_MONTHS = 12;
+export const MAX_RECAP_ROWS = 6;
+export const MAX_RECAP_POINTS = 48;
 /**
  * Ceiling for a receipt photo, before base64. Every other op is a small JSON
  * object; this one carries an image, and an unbounded upload through a shared
