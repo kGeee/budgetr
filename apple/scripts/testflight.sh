@@ -3,7 +3,7 @@
 # Archive the iOS app and upload it to TestFlight.
 #
 # EAS builds the Expo companion (mobile/); this is the same job for the native
-# Swift app, which EAS can't build. Same Apple team (B9UFFWUAD8), separate App
+# Swift app, which EAS can't build. Same Apple team (7CK43PG7GZ), separate App
 # Store Connect record.
 #
 #   scripts/testflight.sh              archive, sign, upload to App Store Connect
@@ -22,9 +22,9 @@
 # Optional:
 #   BUILD_NUMBER   defaults to a UTC stamp (yymmdd.HHMM), so every upload is
 #                  unique and increasing — App Store Connect rejects a repeat
-#   BUNDLE_ID      defaults to com.budgetr.app; must match the App Store
+#   BUNDLE_ID      defaults to dev.budgetr.ios; must match the App Store
 #                  Connect app record (create it once under Apps > +)
-#   TEAM_ID        defaults to B9UFFWUAD8
+#   TEAM_ID        defaults to 7CK43PG7GZ
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -32,8 +32,8 @@ UPLOAD=1
 [[ "${1:-}" == "--no-upload" ]] && UPLOAD=0
 
 BUILD_NUMBER="${BUILD_NUMBER:-$(date -u +%y%m%d.%H%M)}"
-BUNDLE_ID="${BUNDLE_ID:-com.budgetr.app}"
-TEAM_ID="${TEAM_ID:-B9UFFWUAD8}"
+BUNDLE_ID="${BUNDLE_ID:-dev.budgetr.ios}"
+TEAM_ID="${TEAM_ID:-7CK43PG7GZ}"
 ARCHIVE="build/Budgetr.xcarchive"
 EXPORT_DIR="build/export"
 

@@ -61,7 +61,7 @@ EAS builds the Expo companion (`mobile/`); it can't build this target. The
 native app ships with Xcode's own tooling instead, under the same Apple team:
 
 1. **Once:** create the App Store Connect record — Apps → **+** → New App,
-   platform iOS, bundle ID `com.budgetr.app` (register it under Certificates,
+   platform iOS, bundle ID `dev.budgetr.ios` (register it under Certificates,
    Identifiers & Profiles first if it isn't listed). If that ID is taken, pick
    another and pass it as `BUNDLE_ID`.
 2. **Upload** — either:
