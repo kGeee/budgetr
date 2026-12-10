@@ -400,7 +400,7 @@ describe("Actual Budget export", () => {
     expect(data.label).toBe("My Budget");
     expect(data.accounts.map((a) => [a.key, a.type, a.balance])).toEqual([
       ["acc-chk", "depository", 3300],
-      ["acc-visa", "credit", -96.33],
+      ["acc-visa", "credit", -94.33], // -45.67 - 60.00 (split parent only) + 200.00 paid past zero
     ]);
     const byId = new Map(data.transactions.map((t) => [t.externalId, t]));
     expect(byId.has("t-start")).toBe(false);
