@@ -36,6 +36,8 @@ function resolve(
 
   if (under(pathname, "/overview")) return { title: "Home" };
 
+  if (under(pathname, "/transactions/import")) return { title: "Import transactions" };
+
   if (under(pathname, "/transactions")) {
     return {
       title: "Transactions",

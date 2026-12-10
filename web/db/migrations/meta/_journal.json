@@ -169,6 +169,13 @@
       "when": 1794736159042,
       "tag": "0023_pink_punisher",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1796865110005,
+      "tag": "0024_bank_imports",
+      "breakpoints": true
     }
   ]
 }

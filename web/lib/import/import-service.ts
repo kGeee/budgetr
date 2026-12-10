@@ -9,7 +9,7 @@
 import { createHash } from "node:crypto";
 import { db } from "@/db";
 import { importBatches, importProfiles, investmentTransactions, securities, stockSplits } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { parseOfx } from "@/lib/import/ofx";
 import { canonicalizeOfx, type CanonicalTrade } from "@/lib/import/canonicalize";
 import { tradeFingerprint } from "@/lib/import/fingerprint";
@@ -404,8 +404,14 @@ export function revertBatch(batchId: string): { deleted: number } {
 }
 
 /** All import batches, newest first. */
+/** Trade import batches, oldest first. Bank imports (lib/import/bank) share the table but not this list. */
 export function listImportBatches() {
-  return db.select().from(importBatches).orderBy(importBatches.createdAt).all();
+  return db
+    .select()
+    .from(importBatches)
+    .where(inArray(importBatches.source, ["ofx", "qfx", "csv"]))
+    .orderBy(importBatches.createdAt)
+    .all();
 }
 
 /** All stock splits (with ids), for the corporate-actions editor. */

@@ -78,11 +78,17 @@ export const transactions = sqliteTable(
       onDelete: "set null",
     }),
     notes: text("notes"),
+    // Set on rows that came from a bank/budget-app file or YNAB (lib/import/bank),
+    // so an import can be undone as a unit. Null for Plaid-synced rows.
+    importBatchId: text("import_batch_id").references(() => importBatches.id, {
+      onDelete: "set null",
+    }),
   },
   (t) => [
     index("tx_date_idx").on(t.date),
     index("tx_account_idx").on(t.accountId),
     index("tx_reviewed_idx").on(t.reviewed),
+    index("tx_import_batch_idx").on(t.importBatchId),
   ],
 );
 
@@ -369,11 +375,14 @@ export const investmentTransactions = sqliteTable(
 /**
  * One row per file import — the reconcile summary and the unit of undo. Every
  * imported `investment_transactions` row points here via importBatchId, so
- * reverting a batch cascade-deletes exactly the trades it introduced.
+ * reverting a batch cascade-deletes exactly the trades it introduced. Bank
+ * imports (lib/import/bank) point `transactions.import_batch_id` here the same
+ * way; their batches span accounts, so accountId is null for those.
  */
 export const importBatches = sqliteTable("import_batches", {
   id: text("id").primaryKey(),
-  source: text("source").notNull(), // ofx | qfx | csv
+  // Trades: ofx | qfx | csv. Bank transactions: bank_csv | bank_ofx | ynab_csv | ynab_api | actual.
+  source: text("source").notNull(),
   broker: text("broker"), // detected/selected broker key, or null (custom CSV)
   accountId: text("account_id").references(() => accounts.id, { onDelete: "cascade" }),
   fileName: text("file_name"),
