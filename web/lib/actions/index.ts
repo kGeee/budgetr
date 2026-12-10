@@ -12,4 +12,5 @@ export * from "./reports";
 export * from "./savings";
 export * from "./settings";
 export * from "./sharing";
+export * from "./simplefin";
 export * from "./core";

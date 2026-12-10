@@ -6,6 +6,11 @@ import { CurrencySwitcher } from "@/components/currency-switcher";
 import { ThemeSegmented } from "@/components/theme-toggle";
 import { ReportScheduleForm } from "@/components/report-schedule-form";
 import { ApiKeysForm } from "@/components/api-keys-form";
+import {
+  SIMPLEFIN_CREATE_URL,
+  SIMPLEFIN_HOME_URL,
+  SimplefinConnect,
+} from "@/components/onboarding/simplefin-connect";
 import { CompanionCard } from "@/components/companion-card";
 import { LicensePanel } from "@/components/license/license-panel";
 import { CategoryManager } from "@/components/budget/category-manager";
@@ -93,6 +98,7 @@ export default async function SettingsPage() {
   const plaidReady = hasPlaidCredentials();
   const connections = getConnectionSummary();
   const allReporting = connections.liveCount === connections.total;
+  const simplefinCount = connections.all.filter((c) => c.source === "simplefin").length;
 
   return (
     <div className="space-y-7">
@@ -179,6 +185,49 @@ export default async function SettingsPage() {
                 →
               </span>
             </Link>
+            {/* SimpleFIN: paste one setup token instead of bringing Plaid keys. */}
+            <div id="simplefin" className={SECTION}>
+              <SettingRow
+                align="start"
+                title={
+                  <>
+                    SimpleFIN
+                    {simplefinCount > 0 && (
+                      <span className="font-normal text-[var(--jade)]">
+                        {" "}
+                        · {simplefinCount} {simplefinCount === 1 ? "connection" : "connections"}
+                      </span>
+                    )}
+                  </>
+                }
+                control={
+                  <div className="w-80 max-w-full">
+                    <SimplefinConnect submitLabel={simplefinCount > 0 ? "Add connection" : "Connect"} />
+                  </div>
+                }
+              >
+                The easiest way to connect banks: no developer keys. Connect your banks at{" "}
+                <a
+                  href={SIMPLEFIN_HOME_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[var(--brass)] hover:underline"
+                >
+                  SimpleFIN Bridge
+                </a>{" "}
+                (a paid service you subscribe to directly), then paste a{" "}
+                <a
+                  href={SIMPLEFIN_CREATE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[var(--brass)] hover:underline"
+                >
+                  new setup token
+                </a>
+                . To reconnect after SimpleFIN stops accepting a connection, paste a fresh token
+                here; your history stays. budgetr syncs SimpleFIN at most once an hour.
+              </SettingRow>
+            </div>
             <ApiKeysForm
               rows
               initial={{

@@ -127,7 +127,9 @@ export async function disconnectItem(itemId: string): Promise<DisconnectResult> 
   const institution = item.institutionName ?? item.id;
 
   // The 'manual' container holds imported/hand-entered accounts and has no real
-  // access token — there is nothing at Plaid to revoke.
+  // access token — there is nothing at Plaid to revoke. A SimpleFIN connection
+  // has no revoke call either (the user disables it in SimpleFIN; the dialog
+  // says so), so deleting the item and its encrypted Access URL is the whole job.
   let revokedAtPlaid = item.source !== "plaid";
   let revokeError: string | undefined;
 

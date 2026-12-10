@@ -30,7 +30,7 @@ import { applySplits, type StockSplit } from "@/lib/import/splits";
 import { settledOnly } from "@/lib/pending";
 import { forwardFilledTotals, type SnapshotRow } from "@/lib/snapshot-series";
 import type { SavingsContribution, Dashboard, DashboardWidget } from "@/db/schema";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { cleanTransactionName } from "@/lib/utils";
 import { OVERVIEW_DEFAULT_WIDGETS, monthPace, type MonthPace } from "@/lib/home-layout";
 import {
@@ -1661,7 +1661,8 @@ export function getAccounts() {
 export function getItems() {
   // The 'manual' container item is not a real connection — hide it from the
   // Connections UI (it holds imported/manual accounts, not a Plaid link).
-  return db.select().from(items).where(eq(items.source, "plaid")).all();
+  // SimpleFIN connections are real links, so they count.
+  return db.select().from(items).where(inArray(items.source, ["plaid", "simplefin"])).all();
 }
 
 export type ImportedHoldingRow = {

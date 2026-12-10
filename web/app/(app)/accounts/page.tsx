@@ -83,12 +83,14 @@ export default function AccountsPage() {
   // the one that most needs disconnecting.
   for (const c of connections.all) {
     if (!byItem.has(c.itemId)) {
-      byItem.set(c.itemId, { label: c.institutionName, source: "plaid", accts: [] });
+      byItem.set(c.itemId, { label: c.institutionName, source: c.source ?? "plaid", accts: [] });
     }
   }
   // The 'manual' container isn't a link — nothing syncs it and there is nothing
   // to revoke, so it feeds account rows but never appears under Connections.
-  const links = [...byItem.entries()].filter(([, v]) => v.source === "plaid");
+  const links = [...byItem.entries()].filter(
+    ([, v]) => v.source === "plaid" || v.source === "simplefin",
+  );
 
   // Mixed source currencies — convert each account into the display currency
   // before summing so the total is meaningful. Excluded accounts are hidden from
@@ -248,7 +250,11 @@ export default function AccountsPage() {
                   <Link href="/settings#api-keys" className="text-[var(--brass)] hover:underline">
                     Settings → API keys
                   </Link>{" "}
-                  before connecting a bank.
+                  before connecting a bank, or paste a SimpleFIN setup token in{" "}
+                  <Link href="/settings#simplefin" className="text-[var(--brass)] hover:underline">
+                    Settings → SimpleFIN
+                  </Link>
+                  .
                 </>
               )}
             </p>
@@ -396,7 +402,7 @@ export default function AccountsPage() {
                 <span />
               </div>
               <ul>
-                {links.map(([itemId, { label: institution, accts }]) => {
+                {links.map(([itemId, { label: institution, source, accts }]) => {
                   const health = healthByItem.get(itemId);
                   const broken = health?.state === "error";
                   return (
@@ -427,6 +433,7 @@ export default function AccountsPage() {
                               itemId={itemId}
                               institution={institution}
                               accountCount={accts.length}
+                              source={source ?? "plaid"}
                             />
                           )}
                         </span>
