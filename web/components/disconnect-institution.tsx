@@ -25,11 +25,15 @@ export function DisconnectInstitution({
   itemId,
   institution,
   accountCount,
+  source = "plaid",
 }: {
   itemId: string;
   institution: string;
   accountCount: number;
+  /** "plaid" | "simplefin" — SimpleFIN has no revoke call, so the copy differs. */
+  source?: string;
 }) {
+  const simplefin = source === "simplefin";
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -107,13 +111,20 @@ export function DisconnectInstitution({
           <DialogHeader title={`Disconnect ${institution}?`} onClose={close} />
           <DialogBody>
             <p className="text-sm text-[var(--muted)]">
-              This revokes the Plaid link and permanently deletes{" "}
+              {simplefin ? "This removes the SimpleFIN connection" : "This revokes the Plaid link"} and
+              permanently deletes{" "}
               <b className="text-[var(--paper)]">
                 {accountCount} account{accountCount === 1 ? "" : "s"}
               </b>{" "}
               along with every transaction, holding, split, note and tag that came with them. It
               cannot be undone.
             </p>
+            {simplefin && (
+              <p className="mt-3 text-sm text-[var(--muted)]">
+                SimpleFIN keeps budgetr&apos;s access active on its side. To stop sharing entirely,
+                also disable budgetr&apos;s access in your SimpleFIN account.
+              </p>
+            )}
             <p className="mt-3 text-sm text-[var(--muted)]">
               To keep the history but stop counting it toward net worth, close this and use the
               hide toggle on each account instead.

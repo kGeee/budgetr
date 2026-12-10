@@ -14,6 +14,7 @@ import { decrypt } from "@/lib/crypto";
 import { applyTagRules } from "@/lib/tag-rules";
 import { signedBalance } from "@/lib/utils";
 import { eq, inArray } from "drizzle-orm";
+import { SIMPLEFIN_SOURCE, simplefinErrorCode, syncSimplefinItem } from "@/lib/simplefin-sync";
 import type { Item } from "@/db/schema";
 import type { TransactionStream } from "plaid";
 
@@ -407,17 +408,25 @@ export async function syncItem(item: Item) {
 }
 
 export async function syncAllItems() {
-  // Only real Plaid links are synced — the 'manual' container item (which holds
-  // imported/manual accounts) has no access token.
-  const all = db.select().from(items).where(eq(items.source, "plaid")).all();
+  // Only real links are synced (Plaid items and SimpleFIN connections) — the
+  // 'manual' container item (which holds imported/manual accounts) has no
+  // access token.
+  const all = db
+    .select()
+    .from(items)
+    .where(inArray(items.source, ["plaid", SIMPLEFIN_SOURCE]))
+    .all();
   const results: Record<string, unknown> = {};
   for (const item of all) {
     try {
-      results[item.institutionName ?? item.id] = await syncItem(item);
+      results[item.institutionName ?? item.id] =
+        item.source === SIMPLEFIN_SOURCE ? await syncSimplefinItem(item) : await syncItem(item);
     } catch (err: unknown) {
       const code =
-        (err as { response?: { data?: { error_code?: string } } })?.response?.data?.error_code ??
-        (err as Error)?.message;
+        item.source === SIMPLEFIN_SOURCE
+          ? simplefinErrorCode(err)
+          : ((err as { response?: { data?: { error_code?: string } } })?.response?.data?.error_code ??
+            (err as Error)?.message);
       db.update(items)
         .set({ status: "error", error: String(code), updatedAt: new Date() })
         .where(eq(items.id, item.id))

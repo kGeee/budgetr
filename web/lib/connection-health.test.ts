@@ -97,3 +97,33 @@ describe("describeAge", () => {
     expect(describeAge(Infinity)).toBe("never");
   });
 });
+
+describe("SimpleFIN connections", () => {
+  const sfin: ItemFacts = {
+    itemId: "sfin_1",
+    institutionName: "Chase",
+    status: "error",
+    error: null,
+    source: "simplefin",
+  };
+
+  it("shows SimpleFIN's own error text verbatim", () => {
+    const c = classifyConnection(
+      { ...sfin, error: "simplefin:Chase: Please re-authenticate." },
+      stats(0),
+      NOW,
+    );
+    expect(c.state).toBe("error");
+    expect(c.message).toBe("Chase: Please re-authenticate.");
+    expect(c.source).toBe("simplefin");
+  });
+
+  it("explains a revoked SimpleFIN connection", () => {
+    const c = classifyConnection({ ...sfin, error: "SIMPLEFIN_ACCESS_REVOKED" }, stats(1), NOW);
+    expect(c.message).toMatch(/new setup token/);
+  });
+
+  it("defaults the source to Plaid for older callers", () => {
+    expect(classifyConnection(healthy, stats(0), NOW).source).toBe("plaid");
+  });
+});

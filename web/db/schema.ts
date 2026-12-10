@@ -26,8 +26,10 @@ export const items = sqliteTable("items", {
   error: text("error"),
   // 'plaid' items are Plaid links synced against the API; the single 'manual'
   // item is a Plaid-less container holding imported/manually-created accounts, so
-  // syncAllItems can skip it (it has no real access token).
-  source: text("source").notNull().default("plaid"), // plaid | manual
+  // syncAllItems can skip it (it has no real access token). 'simplefin' items are
+  // SimpleFIN connections: access_token holds the encrypted Access URL and
+  // transactions_cursor the unix-seconds time of the last fetch (lib/simplefin-sync.ts).
+  source: text("source").notNull().default("plaid"), // plaid | manual | simplefin
   createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
   updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
 });
@@ -39,7 +41,7 @@ export const accounts = sqliteTable("accounts", {
     .references(() => items.id, { onDelete: "cascade" }),
   // 'plaid' accounts are owned by sync; 'manual' accounts hold imported trades /
   // user-entered balances and are never written by Plaid sync.
-  source: text("source").notNull().default("plaid"), // plaid | manual
+  source: text("source").notNull().default("plaid"), // plaid | manual | simplefin
   name: text("name").notNull(),
   officialName: text("official_name"),
   mask: text("mask"),
