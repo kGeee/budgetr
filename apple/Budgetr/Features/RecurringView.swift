@@ -7,7 +7,9 @@ import SwiftUI
 /// mixed into the list. A bill whose predicted date has passed is the one thing
 /// on this screen that needs you, and the web app learned to say so.
 struct RecurringView: View {
-    @FetchRequest(sortDescriptors: [NSSortDescriptor(key: "predictedNextDate", ascending: true)])
+    // Active only, as the web's getRecurringStreams: a stopped stream isn't overdue.
+    @FetchRequest(sortDescriptors: [NSSortDescriptor(key: "predictedNextDate", ascending: true)],
+                  predicate: NSPredicate(format: "isActive == YES"))
     private var streams: FetchedResults<CDRecurringStream>
 
     private var today: String { MonthSummary.dayKey(Date()) }
