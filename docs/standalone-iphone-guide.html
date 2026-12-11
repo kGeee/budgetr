@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Standalone iPhone guide</title>
+<meta name="claude:search" content="A setup guide for the budgetr iPhone app's standalone mode, version 1.1.0. It describes what the app now does without a Mac, walks through SimpleFIN onboarding, and gives step-by-step TestFlight upload instructions with tickable checklists. It also lists what was tested and what is still unverified.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Hanken+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout: one reading column with a sticky section rail on wide screens; budgetr's own ink, jade and brass. */
+:root {
+  --bg: #f4f1e8;
+  --surface: #fbf9f3;
+  --ink: #17211c;
+  --muted: #5d6a63;
+  --line: #d9d4c4;
+  --jade: #1d7a55;
+  --brass: #8a6a2c;
+  --warn: #a2471f;
+  --code-bg: #ebe7da;
+  --display: "Fraunces", "Iowan Old Style", Georgia, serif;
+  --body: "Hanken Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b0f0d; --surface: #151c19; --ink: #ece6d8; --muted: #94a099; --line: #2a3530;
+    --jade: #6fe3a8; --brass: #c9aa6b; --warn: #f0937a; --code-bg: #1b2420;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0b0f0d; --surface: #151c19; --ink: #ece6d8; --muted: #94a099; --line: #2a3530;
+  --jade: #6fe3a8; --brass: #c9aa6b; --warn: #f0937a; --code-bg: #1b2420;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.6 var(--body); }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 40px 20px 96px; display: grid; gap: 48px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 940px) { .wrap { grid-template-columns: 200px minmax(0, 1fr); } }
+nav { display: none; }
+@media (min-width: 940px) {
+  nav { display: block; position: sticky; top: 32px; align-self: start; font-size: 14px; }
+  nav a { display: block; padding: 5px 0; color: var(--muted); text-decoration: none; }
+  nav a:hover, nav a:focus-visible { color: var(--ink); }
+}
+main { min-width: 0; display: flex; flex-direction: column; gap: 56px; }
+.eyebrow { font: 500 12px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--brass); margin: 0 0 14px; }
+h1, h2, h3 { font-family: var(--display); font-weight: 600; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(34px, 6vw, 50px); line-height: 1.08; }
+h2 { font-size: 28px; line-height: 1.2; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+h3 { font-size: 19px; font-weight: 500; margin-top: 8px; }
+p, li { max-width: 66ch; }
+p { margin: 0; }
+section { display: flex; flex-direction: column; gap: 18px; }
+.lede { font-size: 18px; color: var(--muted); }
+a { color: var(--jade); }
+a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--jade); outline-offset: 2px; }
+code { font: 400 .88em var(--mono); background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+.cmd { display: flex; gap: 8px; align-items: stretch; }
+.cmd pre { flex: 1; min-width: 0; margin: 0; overflow-x: auto; background: var(--code-bg); border-radius: 8px; padding: 11px 14px; font: 400 13.5px/1.5 var(--mono); }
+.cmd button { font: 500 13px var(--body); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 0 12px; cursor: pointer; }
+.cmd button:hover { border-color: var(--jade); }
+.grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; }
+.card h3 { margin: 0; font-size: 17px; }
+.card p { color: var(--muted); font-size: 15px; }
+ol.steps { list-style: none; counter-reset: s; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+ol.steps > li { counter-increment: s; display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; }
+ol.steps > li::before { content: counter(s); font: 500 13px/30px var(--mono); width: 30px; height: 30px; text-align: center; border-radius: 50%; background: var(--code-bg); color: var(--jade); }
+ol.steps > li > div { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.check { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 8px 6px; }
+.check label { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; padding: 7px 10px; border-radius: 8px; cursor: pointer; }
+.check label:hover { background: var(--code-bg); }
+.check input { width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--jade); }
+.check input:checked + span { color: var(--muted); text-decoration: line-through; }
+.note { border-left: 3px solid var(--brass); padding: 4px 0 4px 14px; color: var(--muted); }
+.note.warn { border-color: var(--warn); }
+.note strong { color: var(--ink); }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+.scroll { overflow-x: auto; }
+th, td { text-align: left; padding: 9px 12px 9px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 500 12px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.pill { display: inline-block; font: 500 12px/1 var(--mono); padding: 4px 8px; border-radius: 99px; border: 1px solid currentColor; white-space: nowrap; }
+.ok { color: var(--jade); } .no { color: var(--warn); } .part { color: var(--brass); }
+ul.plain { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+header .meta { font: 400 13px var(--mono); color: var(--muted); margin-top: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="Sections">
+  <a href="#new">What's new</a>
+  <a href="#simplefin">SimpleFIN onboarding</a>
+  <a href="#testflight">Get into TestFlight</a>
+  <a href="#device">First run on a phone</a>
+  <a href="#optional">Optional services</a>
+  <a href="#status">Tested and not tested</a>
+</nav>
+<main>
+
+<header>
+  <p class="eyebrow">budgetr for iPhone · 1.1.0</p>
+  <h1>The iPhone app now runs without a Mac</h1>
+  <p class="lede" style="margin-top:16px">Banks sync straight to the phone through SimpleFIN, every number is built on the device, and pairing with a Mac is still there for anyone who wants it. This page covers what changed, how a tester connects a bank, and how to get the build onto TestFlight.</p>
+  <p class="meta">Branch <code>claude/standalone-iphone</code> · about 45 commits ahead of main · local only, not pushed</p>
+</header>
+
+<section id="new">
+  <h2>What's new</h2>
+  <div class="grid">
+    <div class="card"><h3>Two ways to start</h3><p>First launch asks where the numbers come from: connect a bank (standalone) or pair with a Mac. The choice can be switched later under More → Mode.</p></div>
+    <div class="card"><h3>SimpleFIN is the default</h3><p>A five-step guided setup, saved as you go, so leaving for SimpleFIN's site brings you back to the same step. Up to 90 days of history on the first sync.</p></div>
+    <div class="card"><h3>Plaid with your own keys</h3><p>"Use Plaid instead" takes a Plaid client ID and secret, Sandbox or Production, and links banks through Plaid's hosted flow. Keys stay in the Keychain.</p></div>
+    <div class="card"><h3>Editing on the phone</h3><p>Change a transaction's category, manage categories, set budgets, split shared expenses. In paired mode these still go to the Mac; standalone applies them locally.</p></div>
+    <div class="card"><h3>A categoriser that learns</h3><p>Tag one transaction and budgetr offers to tag every other one from that payee, plus future ones. Rules are listed under More → Category rules. A built-in table of about 900 merchants covers the rest, marked "Suggested".</p></div>
+    <div class="card"><h3>Recurring bills</h3><p>After about two months of history, repeating charges are detected and shown as upcoming bills on Today and in Activity.</p></div>
+    <div class="card"><h3>Recaps</h3><p>The year and quarter in review, built from the phone's own ledger.</p></div>
+    <div class="card"><h3>Background refresh</h3><p>Banks refresh when the app opens and, when iOS allows, in the background about every four hours. SimpleFIN is asked at most once an hour per connection.</p></div>
+    <div class="card"><h3>Data &amp; privacy</h3><p>More → Data &amp; privacy says what is stored where, and one button disconnects every bank and erases the ledger, rules and keys from the phone.</p></div>
+  </div>
+  <p class="note">There is no budgetr server in standalone mode. The phone talks to SimpleFIN or Plaid directly, and to a quote service for holdings prices.</p>
+</section>
+
+<section id="simplefin">
+  <h2>SimpleFIN onboarding</h2>
+  <p>SimpleFIN Bridge is a separate paid service, about $1.50 a month or $15 a year, billed by SimpleFIN to each person. Every tester needs their own account. The app walks through these five steps; this is the same flow written out.</p>
+  <ol class="steps">
+    <li><div><h3>What you need</h3><p>Open budgetr, choose <strong>Connect your bank</strong>, read the summary, tap <strong>Continue</strong>. budgetr gets read-only access and never sees bank passwords.</p></div></li>
+    <li><div><h3>Create a SimpleFIN account and connect banks</h3><p>Tap <strong>Open SimpleFIN Bridge</strong> (it opens <a href="https://bridge.simplefin.org">bridge.simplefin.org</a> in a browser sheet). Create an account or sign in, start the subscription, and connect each bank there. Close the sheet and tap <strong>My banks are connected</strong>.</p></div></li>
+    <li><div><h3>Create a setup token</h3><p>Tap <strong>Open the setup-token page</strong> (<a href="https://bridge.simplefin.org/simplefin/create">bridge.simplefin.org/simplefin/create</a>), create a token and copy it. It is one long line of letters and numbers. Tap <strong>I've copied my token</strong>.</p></div></li>
+    <li><div><h3>Paste the token</h3><p>Tap <strong>Paste</strong> or paste into the field. budgetr confirms it looks like a setup token; tap <strong>Connect</strong>. The first sync takes a few seconds.</p></div></li>
+    <li><div><h3>You're connected</h3><p>The accounts found are listed with a switch each. Switch one off to leave it out of net worth. Tap <strong>Go to Today</strong>.</p></div></li>
+  </ol>
+  <p class="note"><strong>A setup token works once.</strong> If budgetr says it was already used, create a new one on the same page. Until it is used, treat it like a password.</p>
+  <p class="note"><strong>Trying it without paying.</strong> SimpleFIN publishes a demo token with fake accounts at <a href="https://beta-bridge.simplefin.org/info/developers">beta-bridge.simplefin.org/info/developers</a>. Skip to step 4 and paste it. Refresh that page for a fresh one each time. This is what the simulator checks used.</p>
+  <h3>Adding a bank later</h3>
+  <p>Connect the new bank on SimpleFIN Bridge and it appears after the next refresh; no new token needed. To add a second SimpleFIN account or a Plaid bank, use More → Connections → <strong>Add another bank</strong> or <strong>Add a bank with Plaid</strong>.</p>
+  <ul class="check" data-list="sfin">
+    <li><label><input type="checkbox" id="sfin-1"><span>SimpleFIN Bridge account created and subscription started</span></label></li>
+    <li><label><input type="checkbox" id="sfin-2"><span>At least one bank connected on SimpleFIN's site</span></label></li>
+    <li><label><input type="checkbox" id="sfin-3"><span>Setup token created and pasted into budgetr</span></label></li>
+    <li><label><input type="checkbox" id="sfin-4"><span>Step 5 lists the right accounts and a transaction count</span></label></li>
+    <li><label><input type="checkbox" id="sfin-5"><span>More → Connections shows the connection as Healthy</span></label></li>
+  </ul>
+</section>
+
+<section id="testflight">
+  <h2>Get into TestFlight</h2>
+  <p>Team <code>7CK43PG7GZ</code>, bundle ID <code>dev.budgetr.ios</code>, version <code>1.1.0</code>. Uploading from the command line has failed on this Mac before, so the Xcode Organizer route comes first.</p>
+  <p class="note warn"><strong>Before either route:</strong> the work is on the local branch <code>claude/standalone-iphone</code> in the worktree <code>.worktrees/base</code>. Nothing has been pushed or merged. Archive from that worktree, or merge the branch where you want it first.</p>
+
+  <h3>Route A: Xcode Organizer</h3>
+  <ol class="steps">
+    <li><div><p>Generate and open the project from the worktree.</p>
+      <div class="cmd"><pre>cd ~/dev/budgetr/.worktrees/base/apple &amp;&amp; xcodegen generate &amp;&amp; open Budgetr.xcodeproj</pre><button type="button">Copy</button></div></div></li>
+    <li><div><p>In Xcode, pick the <strong>Budgetr</strong> scheme and the destination <strong>Any iOS Device (arm64)</strong>.</p></div></li>
+    <li><div><p>Target Budgetr → <strong>Signing &amp; Capabilities</strong>: tick "Automatically manage signing", choose the team, and confirm the bundle identifier reads <code>dev.budgetr.ios</code>. Xcode must be signed in to the team under Settings → Accounts.</p></div></li>
+    <li><div><p>Target Budgetr → <strong>General</strong>: set <strong>Build</strong> to a number App Store Connect has not seen for 1.1.0. The upload script uses a UTC stamp like <code>261211.0730</code>; using the same shape keeps one increasing sequence. Don't commit this change: <code>xcodegen generate</code> resets it.</p></div></li>
+    <li><div><p><strong>Product → Archive</strong>. When it finishes the Organizer opens with the archive selected.</p></div></li>
+    <li><div><p><strong>Distribute App → TestFlight &amp; App Store → Distribute</strong>. Leave the defaults (upload symbols, manage version automatically).</p></div></li>
+    <li><div><p>In <a href="https://appstoreconnect.apple.com">App Store Connect</a> → budgetr → TestFlight, wait for the build to finish processing, usually 5 to 15 minutes. You get an email when it's ready.</p></div></li>
+    <li><div><p>Add the build to your internal testing group. Internal testers (people on the App Store Connect team) get it at once with no review.</p></div></li>
+  </ol>
+
+  <h3>Route B: GitHub Actions</h3>
+  <p>The workflow <code>.github/workflows/testflight.yml</code> is already on main. It archives on a macOS runner and uploads with an App Store Connect API key.</p>
+  <ol class="steps">
+    <li><div><p>App Store Connect → Users and Access → Integrations → App Store Connect API: create a key with the <strong>Admin</strong> role and download the <code>.p8</code> file. It can be downloaded once.</p></div></li>
+    <li><div><p>GitHub repo → Settings → Secrets and variables → Actions: add <code>ASC_KEY_ID</code>, <code>ASC_ISSUER_ID</code> and <code>ASC_KEY_P8</code> (the whole contents of the .p8 file).</p></div></li>
+    <li><div><p>Push the branch, then either run <strong>TestFlight</strong> from the Actions tab with the branch selected, or tag the commit:</p>
+      <div class="cmd"><pre>git push -u origin claude/standalone-iphone</pre><button type="button">Copy</button></div>
+      <div class="cmd"><pre>git tag ios-v1.1.0 claude/standalone-iphone &amp;&amp; git push origin ios-v1.1.0</pre><button type="button">Copy</button></div></div></li>
+  </ol>
+  <p class="note">The same script runs locally as <code>apple/scripts/testflight.sh</code>. With <code>--no-upload</code> it stops after exporting a signed .ipa to <code>apple/build/export</code>, which Apple's Transporter app can upload.</p>
+
+  <h3>Questions App Store Connect will ask</h3>
+  <div class="scroll"><table>
+    <tr><th>Question</th><th>Answer in this build</th></tr>
+    <tr><td>Export compliance</td><td>Already declared in the app: <code>ITSAppUsesNonExemptEncryption</code> is false, so there is no prompt per build. The app encrypts its Mac pairing channel with standard published algorithms. Worth a second look from whoever owns compliance before a public release.</td></tr>
+    <tr><td>Privacy manifest</td><td>Included. No tracking, no data collected by the developer, one required-reason API (UserDefaults, CA92.1).</td></tr>
+    <tr><td>App privacy on the store page</td><td>"Data not collected" matches standalone mode: financial data stays on the phone. Holdings tickers are sent to a quote service to fetch prices; decide whether you want to disclose that.</td></tr>
+    <tr><td>External testers</td><td>Needs Beta App Review once per version. Fill in Test Information, and in the review notes point reviewers to the SimpleFIN demo token page so they can connect without a bank.</td></tr>
+  </table></div>
+
+  <ul class="check" data-list="tf">
+    <li><label><input type="checkbox" id="tf-1"><span>Xcode signed in to team 7CK43PG7GZ</span></label></li>
+    <li><label><input type="checkbox" id="tf-2"><span>App record for dev.budgetr.ios exists in App Store Connect</span></label></li>
+    <li><label><input type="checkbox" id="tf-3"><span>Archived from the claude/standalone-iphone worktree, version 1.1.0, new build number</span></label></li>
+    <li><label><input type="checkbox" id="tf-4"><span>Upload accepted and build finished processing</span></label></li>
+    <li><label><input type="checkbox" id="tf-5"><span>Build added to an internal testing group</span></label></li>
+    <li><label><input type="checkbox" id="tf-6"><span>Installed from the TestFlight app on a real iPhone</span></label></li>
+  </ul>
+</section>
+
+<section id="device">
+  <h2>First run on a phone</h2>
+  <p>Nothing here has run on a physical iPhone yet, so the first TestFlight install is also the first real-device test. These are the things worth walking through.</p>
+  <ul class="check" data-list="dev">
+    <li><label><input type="checkbox" id="dev-1"><span>Fresh install opens on "Where should your numbers come from?"</span></label></li>
+    <li><label><input type="checkbox" id="dev-2"><span>SimpleFIN onboarding completes with a real setup token, including the Paste button</span></label></li>
+    <li><label><input type="checkbox" id="dev-3"><span>Leaving for SimpleFIN's site mid-setup returns to the same step</span></label></li>
+    <li><label><input type="checkbox" id="dev-4"><span>Today shows this month's spend and a net worth that matches your accounts</span></label></li>
+    <li><label><input type="checkbox" id="dev-5"><span>Activity labels today and yesterday correctly late in the evening</span></label></li>
+    <li><label><input type="checkbox" id="dev-6"><span>Tagging a transaction offers to tag the others from that payee, and the rule appears under Category rules</span></label></li>
+    <li><label><input type="checkbox" id="dev-7"><span>Upcoming bills look like real bills, not everyday shops</span></label></li>
+    <li><label><input type="checkbox" id="dev-8"><span>After a day, new transactions have arrived without opening the app first (background refresh)</span></label></li>
+    <li><label><input type="checkbox" id="dev-9"><span>More → Data &amp; privacy → erase returns the app to its first screen</span></label></li>
+  </ul>
+</section>
+
+<section id="optional">
+  <h2>Optional services</h2>
+  <h3>Category lookup for unknown merchants</h3>
+  <p>A small service in <code>services/categorize</code> asks Claude Haiku to categorise merchants the built-in table doesn't know, and caches the answers. It is off until it is deployed and the app is told its address. Without it the app still works: unknown merchants wait under More → To review.</p>
+  <ol class="steps">
+    <li><div><p>Link the folder to a Vercel project.</p><div class="cmd"><pre>cd ~/dev/budgetr/.worktrees/base/services/categorize &amp;&amp; npx vercel link</pre><button type="button">Copy</button></div></div></li>
+    <li><div><p>Add your Anthropic API key as a production secret. Vercel prompts for the value.</p><div class="cmd"><pre>npx vercel env add ANTHROPIC_API_KEY production</pre><button type="button">Copy</button></div></div></li>
+    <li><div><p>Deploy.</p><div class="cmd"><pre>npx vercel deploy --prod</pre><button type="button">Copy</button></div></div></li>
+    <li><div><p>Put the deployed address in <code>apple/project.yml</code> as the Info.plist key <code>BudgetrCategorizeURL</code>, rebuild, and switch on remote lookup in More → Category rules. The service only receives merchant names, never amounts or accounts.</p></div></li>
+  </ol>
+  <h3>Plaid with your own keys</h3>
+  <ol class="steps">
+    <li><div><p>Create a developer account at <a href="https://dashboard.plaid.com">dashboard.plaid.com</a> and copy the client ID and the secret for Sandbox or Production. Production needs Plaid's approval.</p></div></li>
+    <li><div><p>In budgetr choose <strong>Use Plaid instead</strong> (first run) or More → <strong>Add a bank with Plaid</strong>, enter the keys and pick the environment. Leave the redirect address empty unless you host a Universal Link.</p></div></li>
+    <li><div><p>Finish bank sign-in in the browser sheet. In Sandbox the test login is <code>user_good</code> / <code>pass_good</code>.</p></div></li>
+  </ol>
+  <p class="note warn">The Plaid path passes its tests against recorded responses but has never been run against Plaid itself. Try Sandbox before trusting it with Production.</p>
+</section>
+
+<section id="status">
+  <h2>Tested and not tested</h2>
+  <div class="scroll"><table>
+    <tr><th>Area</th><th>State</th><th>How it was checked</th></tr>
+    <tr><td>Unit tests</td><td><span class="pill ok">415 pass</span></td><td>Full macOS test run on the final commit.</td></tr>
+    <tr><td>iOS build</td><td><span class="pill ok">Builds</span></td><td>Simulator build, iPhone 17, ad hoc signed.</td></tr>
+    <tr><td>SimpleFIN onboarding, all five steps</td><td><span class="pill ok">Works</span></td><td>Simulator, SimpleFIN's demo bank: 3 accounts, 344 transactions, 88 days.</td></tr>
+    <tr><td>Today, Activity, day labels</td><td><span class="pill ok">Works</span></td><td>Simulator at 11 pm Pacific: date and month follow the phone's clock.</td></tr>
+    <tr><td>Learn-from-edit categoriser</td><td><span class="pill ok">Works</span></td><td>Simulator: tagging one payee re-tagged its 165 other transactions.</td></tr>
+    <tr><td>Erase all data</td><td><span class="pill ok">Works</span></td><td>Simulator: returned to the first screen, then reconnected cleanly.</td></tr>
+    <tr><td>Recurring bills</td><td><span class="pill part">Partly</span></td><td>The demo bank's daily shops no longer show as bills. Real bills on real data not yet seen.</td></tr>
+    <tr><td>Category rules, To review, Budgets, Shared split</td><td><span class="pill part">Tests only</span></td><td>Covered by unit tests; screens not opened in the simulator this round.</td></tr>
+    <tr><td>Real iPhone</td><td><span class="pill no">Not run</span></td><td>Keychain, Paste button and background refresh need a device.</td></tr>
+    <tr><td>Plaid, live</td><td><span class="pill no">Not run</span></td><td>No Plaid keys were used.</td></tr>
+    <tr><td>Category lookup service</td><td><span class="pill no">Not deployed</span></td><td>Code and tests exist; no server address configured.</td></tr>
+    <tr><td>TestFlight upload</td><td><span class="pill no">Not done</span></td><td>Needs your Apple sign-in.</td></tr>
+  </table></div>
+  <h3>Known rough edges</h3>
+  <ul class="plain">
+    <li>With the demo bank, net worth read $138,105 on the first launch and $220,007 after live quotes loaded, because the demo's made-up holdings get repriced at real market prices. Check that net worth matches on a real investment account.</li>
+    <li>The demo bank dates some rows tomorrow. The headline excludes them but the category and merchant lists below include them, so the two totals differ by that amount. Real banks rarely post future dates.</li>
+    <li>The recap card is titled "2026 recap" even when only 90 days of history exist.</li>
+    <li>The To review list covers the last two months only.</li>
+    <li>Category rules live on the phone only and are not backed up.</li>
+    <li>After erasing, the merchant lookup cache stays in memory until the app is relaunched.</li>
+    <li>SimpleFIN allows about 24 requests a day. A first sync uses two; later refreshes use one.</li>
+  </ul>
+</section>
+
+</main>
+</div>
+<script>
+(function () {
+  var KEY = 'budgetr-standalone-guide-checks';
+  var saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {}
+  document.querySelectorAll('.check input').forEach(function (box) {
+    if (saved[box.id]) box.checked = true;
+    box.addEventListener('change', function () {
+      saved[box.id] = box.checked;
+      try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {}
+    });
+  });
+  document.querySelectorAll('.cmd button').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var text = btn.previousElementSibling.textContent;
+      var done = function (label) { btn.textContent = label; setTimeout(function () { btn.textContent = 'Copy'; }, 1400); };
+      try { navigator.clipboard.writeText(text).then(function () { done('Copied'); }, function () { done('Select it'); }); }
+      catch (e) { done('Select it'); }
+    });
+  });
+})();
+</script>
+</body>
+</html>
