@@ -40,6 +40,10 @@ final class ConnectModel: ObservableObject {
         do {
             let list = try manager.connections()
             if list != connections { connections = list }
+            // A note belongs to the connection it was written for: one for a
+            // connection that is gone must not reappear on a later one.
+            let live = Set(list.map(\.id))
+            if notes.keys.contains(where: { !live.contains($0) }) { notes = notes.filter { live.contains($0.key) } }
             loadError = nil
         } catch {
             loadError = "Couldn't read your bank connections on this device."

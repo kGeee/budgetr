@@ -1871,7 +1871,7 @@ struct CompanionSettingsView: View {
     }
 
     var body: some View {
-        BScreen("More", eyebrow: "Companion · \(version)") {
+        BScreen("More", eyebrow: "\(companion.isStandalone ? "budgetr" : "Companion") · \(version)") {
             // Standalone: the banks are the source, not a Mac.
             if companion.isStandalone {
                 ConnectionsSection().rise(0)
@@ -1890,7 +1890,7 @@ struct CompanionSettingsView: View {
                             "Status", companion.syncError ?? "Healthy",
                             tint: companion.syncError == nil ? T.jade : T.brass)
                         if let asOf = companion.summary?.asOf {
-                            row("desktopcomputer", "Mac's numbers from", CompanionFormat.ago(Date(timeIntervalSince1970: TimeInterval(asOf))), last: true)
+                            row(companion.isStandalone ? "iphone" : "desktopcomputer", companion.isStandalone ? "Numbers built" : "Mac's numbers from", CompanionFormat.ago(Date(timeIntervalSince1970: TimeInterval(asOf))), last: true)
                         }
                     }
                 }
@@ -2043,7 +2043,7 @@ struct CompanionUpdateRequiredView: View {
     @EnvironmentObject private var companion: CompanionStore
 
     var body: some View {
-        BScreen("Update budgetr", eyebrow: "Companion") {
+        BScreen("Update budgetr", eyebrow: companion.isStandalone ? "budgetr" : "Companion") {
             Card {
                 EmptyState(
                     symbol: "arrow.down.app",
