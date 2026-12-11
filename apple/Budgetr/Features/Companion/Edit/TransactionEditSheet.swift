@@ -10,16 +10,27 @@ struct TransactionEditSheet: View {
     @State private var detail: LedgerTransactionDetail?
     @State private var note = ""
     @State private var reviewed = false
+    /// The category is only an estimate ("Suggested") until confirmed.
+    @State private var estimate: EstimatedCategory?
+    /// The learning question after a category is set.
+    @State private var prompt: CategorySuggestion?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 TxnEditHeader(txn: txn, detail: detail)
+                if let prompt {
+                    LearningPromptCard(suggestion: prompt, categoryName: categoryName(prompt.categoryId)) { answer($0, to: prompt) }
+                }
+                if estimate != nil, detail?.userCategoryId == nil {
+                    SuggestedCategoryBanner(categoryName: categoryName(txn.category)) { choose(txn.category) }
+                }
                 reviewToggle
                 EditField(label: "Note", placeholder: "Add a note (optional)", text: $note) { saveNote() }
                 TxnCategoryPicker(categories: companion.summary?.categories ?? [],
                                   selected: detail?.userCategoryId,
                                   effective: txn.category,
+                                  effectiveNote: estimate != nil ? "suggested" : "automatic",
                                   split: detail?.hasSplits ?? false) { choose($0) }
             }
             .padding(22)
@@ -49,6 +60,7 @@ struct TransactionEditSheet: View {
         detail = try? CompanionStore.standaloneLedgerEditor?.transactionDetail(id: txn.id)
         note = detail?.note ?? ""
         reviewed = detail?.reviewed ?? false
+        estimate = CategoriseRuntime.learning.estimate(for: txn.id)
     }
 
     private func saveNote() {
@@ -63,7 +75,38 @@ struct TransactionEditSheet: View {
         Haptics.tick()
         if companion.applyLedgerEdit({ try $0.setCategory(transactionId: txn.id, categoryId: categoryId) }) {
             detail?.userCategoryId = categoryId
+            estimate = nil
+            offerToLearn(categoryId)
         }
+    }
+
+    /// After a pick (or a confirmed suggestion): offer to tag this payee's
+    /// other transactions and future ones the same way.
+    private func offerToLearn(_ categoryId: String?) {
+        guard let categoryId,
+              let s = try? CategoriseRuntime.learning.suggestion(afterSetting: categoryId, on: txn.id),
+              s.shouldPrompt else {
+            withAnimation(M.settle) { prompt = nil }
+            return
+        }
+        withAnimation(M.settle) { prompt = s }
+    }
+
+    private func answer(_ choice: CategoryLearningChoice, to suggestion: CategorySuggestion) {
+        Haptics.tick()
+        withAnimation(M.settle) { prompt = nil }
+        guard choice != .justThisOne else { return }
+        do {
+            try CategoriseRuntime.learning.apply(suggestion, choice: choice)
+            Haptics.success()
+        } catch {
+            Haptics.error()
+        }
+        companion.rebuildStandaloneSummary()
+    }
+
+    private func categoryName(_ id: String) -> String {
+        companion.summary?.categories?.first { $0.id == id }?.name ?? "this category"
     }
 }
 
@@ -96,6 +139,7 @@ private struct TxnCategoryPicker: View {
     let categories: [Summary.Category]
     let selected: String?
     let effective: String
+    var effectiveNote = "automatic"
     let split: Bool
     let choose: (String?) -> Void
 
@@ -110,7 +154,7 @@ private struct TxnCategoryPicker: View {
                 RuleLabel(leading: g.title).padding(.top, 12)
                 ForEach(g.items, id: \.id) { c in
                     row(id: c.id, name: c.name, icon: c.icon,
-                        note: selected == nil && c.id == effective ? "automatic" : nil)
+                        note: selected == nil && c.id == effective ? effectiveNote : nil)
                 }
             }
             if categories.isEmpty {

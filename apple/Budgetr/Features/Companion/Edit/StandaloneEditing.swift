@@ -65,22 +65,43 @@ private struct EditableTransaction: ViewModifier {
 
 /// The More-tab entry for the standalone editors.
 struct StandaloneEditEntries: View {
+    @EnvironmentObject private var companion: CompanionStore
     @State private var showingCategories = false
+    @State private var showingRules = false
+    @State private var showingReview = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             SectionHeader(title: "Your ledger")
             Card(padding: 0) {
-                Button {
-                    Haptics.tap()
-                    showingCategories = true
-                } label: {
-                    entryRow("tag", "Categories", detail: "Add, rename, archive")
+                VStack(spacing: 0) {
+                    entry("tag", "Categories", detail: "Add, rename, archive") { showingCategories = true }
+                    Rule()
+                    entry("tray", "To review", detail: reviewDetail) { showingReview = true }
+                    Rule()
+                    entry("wand.and.stars", "Category rules", detail: "Payees you've taught") { showingRules = true }
                 }
-                .buttonStyle(.plain)
             }
         }
         .sheet(isPresented: $showingCategories) { CategoriesManagerSheet() }
+        .sheet(isPresented: $showingReview) { UncategorisedReviewSheet() }
+        .sheet(isPresented: $showingRules) { CategoryRulesSheet() }
+    }
+
+    /// "3 to categorise" — uncategorised plus suggested, in the summary's ledger.
+    private var reviewDetail: String {
+        let n = ReviewQueue(summary: companion.summary, suggested: CategoriseRuntime.learning.suggestedTransactionIds()).count
+        return n == 0 ? "All caught up" : "\(n) to categorise"
+    }
+
+    private func entry(_ symbol: String, _ label: String, detail: String, open: @escaping () -> Void) -> some View {
+        Button {
+            Haptics.tap()
+            open()
+        } label: {
+            entryRow(symbol, label, detail: detail)
+        }
+        .buttonStyle(.plain)
     }
 
     private func entryRow(_ symbol: String, _ label: String, detail: String) -> some View {
