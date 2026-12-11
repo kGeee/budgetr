@@ -1838,7 +1838,12 @@ struct CompanionSettingsView: View {
 
     var body: some View {
         BScreen("More", eyebrow: "Companion · \(version)") {
-            LinkCard().rise(0)
+            // Standalone: the banks are the source, not a Mac.
+            if companion.isStandalone {
+                ConnectionsSection().rise(0)
+            } else {
+                LinkCard().rise(0)
+            }
 
             VStack(alignment: .leading, spacing: 8) {
                 SectionHeader(title: "Sync")
@@ -1875,26 +1880,28 @@ struct CompanionSettingsView: View {
             .opacity(companion.refreshing ? 0.6 : 1)
             .rise(3)
 
-            HStack(alignment: .top, spacing: 10) {
-                Image(systemName: "lock.shield")
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(T.brass)
-                Text("Your Mac is the source of truth. This phone holds an end-to-end encrypted snapshot — the relay in between can never read it, and edits stay on the Mac.")
-                    .font(F.body(12))
-                    .foregroundStyle(T.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.brass.opacity(0.06)))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(T.brass.opacity(0.2), lineWidth: 0.75))
-            .rise(4)
+            if !companion.isStandalone {
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "lock.shield")
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(T.brass)
+                    Text("Your Mac is the source of truth. This phone holds an end-to-end encrypted snapshot — the relay in between can never read it, and edits stay on the Mac.")
+                        .font(F.body(12))
+                        .foregroundStyle(T.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.brass.opacity(0.06)))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(T.brass.opacity(0.2), lineWidth: 0.75))
+                .rise(4)
 
-            PillButton(title: "Unpair this phone", systemImage: "link.badge.plus", role: .destructive) {
-                Haptics.warning()
-                confirmingUnpair = true
+                PillButton(title: "Unpair this phone", systemImage: "link.badge.plus", role: .destructive) {
+                    Haptics.warning()
+                    confirmingUnpair = true
+                }
+                .rise(5)
             }
-            .rise(5)
 
             BrandMark(size: 22)
                 .opacity(0.5)
