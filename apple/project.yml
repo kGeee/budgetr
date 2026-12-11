@@ -120,6 +120,15 @@ targets:
       - path: Budgetr/Sync/Outbox.swift
       - path: Budgetr/Sync/Receipt.swift
       - path: Budgetr/Domain/CategorySpend.swift
+      # Standalone iPhone (bank sync → Core Data ledger → on-device Summary).
+      # Everything under Budgetr/Bank compiles into the tests, so it must stay
+      # free of SwiftUI/UIKit: Foundation, CoreData, Security, CryptoKit only.
+      # The model and the stack come along so ledger sync and SummaryBuilder can
+      # be tested against an in-memory store (PersistenceController(inMemory:)).
+      - path: Budgetr/Bank
+      - path: Budgetr/Persistence/Model.xcdatamodeld
+      - path: Budgetr/Persistence/PersistenceController.swift
+      - path: Budgetr/Services/KeychainStore.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.budgetr.app.tests

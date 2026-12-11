@@ -71,6 +71,13 @@ struct RelayClient {
 /// Failure modes are states, not crashes: offline or a failed check keeps the
 /// last good summary on screen with a banner saying so; a newer format says
 /// "update the app".
+///
+/// Two sources for the summary (`AppMode`): the paired Mac's relay (default,
+/// today's path) or, in standalone mode, an on-device `SummaryProviding` built
+/// from the Core Data ledger. Standalone only engages when a provider is
+/// registered; with none, everything below behaves exactly as it always has.
+/// In standalone mode `phase` is `.paired` — "a summary source is active" — so
+/// the shell shows the same companion screens.
 @MainActor
 final class CompanionStore: ObservableObject {
     enum Phase: Equatable { case unpaired, paired, updateRequired }
@@ -89,8 +96,41 @@ final class CompanionStore: ObservableObject {
 
     private static let keychainAccount = "budgetr.companion.pairing"
     private static let lastSyncKey = "budgetr.companion.lastSync"
+    private static let standaloneLastSyncKey = "budgetr.standalone.lastSync"
+    private static let pairedCacheFile = "companion-summary.json"
+    private static let standaloneCacheFile = "standalone-summary.json"
 
-    init() {
+    // ── Standalone seam ──────────────────────────────────────────────
+    // Registered once at launch (before the first CompanionStore is made, or
+    // follow with `reloadMode()`). Phase 4 registers the provider, phase 3 the
+    // refresher. Instance-injected ones (tests, previews) win over these.
+
+    /// Builds the summary on-device in standalone mode. nil = standalone is inert.
+    static var standaloneSummaryProvider: SummaryProviding?
+    /// Pulls bank data into the ledger before each standalone rebuild. Optional.
+    static var standaloneRefresher: StandaloneRefreshing?
+
+    private let injectedProvider: SummaryProviding?
+    private let injectedRefresher: StandaloneRefreshing?
+    private let defaults: UserDefaults
+
+    private var summaryProvider: SummaryProviding? { injectedProvider ?? Self.standaloneSummaryProvider }
+    private var refresher: StandaloneRefreshing? { injectedRefresher ?? Self.standaloneRefresher }
+
+    /// The persisted choice. See `isStandalone` for whether it is in effect.
+    var mode: AppMode { AppMode.load(from: defaults) }
+    /// True when the summary is built on this device: standalone mode chosen AND
+    /// a provider registered.
+    var isStandalone: Bool { mode == .standalone && summaryProvider != nil }
+
+    init(
+        summaryProvider: SummaryProviding? = nil,
+        refresher: StandaloneRefreshing? = nil,
+        defaults: UserDefaults = .standard
+    ) {
+        injectedProvider = summaryProvider
+        injectedRefresher = refresher
+        self.defaults = defaults
         #if DEBUG
         if CompanionDemo.isActive {
             phase = .paired
@@ -99,15 +139,51 @@ final class CompanionStore: ObservableObject {
             return
         }
         #endif
+        if isStandalone {
+            loadStandaloneState()
+        } else {
+            loadPairedState()
+        }
+    }
+
+    private func loadPairedState() {
         if let data = try? KeychainStore.get(Self.keychainAccount, synchronizable: false),
            let m = try? JSONDecoder().decode(PairingMaterial.self, from: data) {
             material = m
             phase = .paired
-            summary = Self.loadCache()
+            summary = Self.loadCache(Self.pairedCacheFile)
             pending = OutboxStore.load()
-            let t = UserDefaults.standard.double(forKey: Self.lastSyncKey)
+            let t = defaults.double(forKey: Self.lastSyncKey)
             lastSyncAt = t > 0 ? Date(timeIntervalSince1970: t) : nil
         }
+    }
+
+    private func loadStandaloneState() {
+        phase = .paired
+        summary = Self.loadCache(Self.standaloneCacheFile)
+        let t = defaults.double(forKey: Self.standaloneLastSyncKey)
+        lastSyncAt = t > 0 ? Date(timeIntervalSince1970: t) : nil
+    }
+
+    /// Re-reads `AppMode` (and the registered provider) and switches source.
+    /// Call after changing the mode or registering a provider late.
+    func reloadMode() async {
+        #if DEBUG
+        if CompanionDemo.isActive { return }
+        #endif
+        material = nil
+        etag = nil
+        summary = nil
+        lastSyncAt = nil
+        syncError = nil
+        pending = []
+        phase = .unpaired
+        if isStandalone {
+            loadStandaloneState()
+        } else {
+            loadPairedState()
+        }
+        await refresh()
     }
 
     var isPaired: Bool { phase != .unpaired }
@@ -139,10 +215,12 @@ final class CompanionStore: ObservableObject {
         material = m
         etag = nil
         summary = nil
+        // Pairing with a Mac means its summary is the one to show.
+        AppMode.paired.save(to: defaults)
         // Edits queued for a previous pairing belong to that Mac.
         pending = []
         OutboxStore.save([])
-        Self.clearCache()
+        Self.clearCache(Self.pairedCacheFile)
         phase = .paired
         Haptics.success()
         await refresh()
@@ -208,8 +286,8 @@ final class CompanionStore: ObservableObject {
         try? KeychainStore.delete(Self.keychainAccount, synchronizable: false)
         pending = []
         OutboxStore.save([])
-        Self.clearCache()
-        UserDefaults.standard.removeObject(forKey: Self.lastSyncKey)
+        Self.clearCache(Self.pairedCacheFile)
+        defaults.removeObject(forKey: Self.lastSyncKey)
         material = nil
         etag = nil
         summary = nil
@@ -229,6 +307,10 @@ final class CompanionStore: ObservableObject {
             return
         }
         #endif
+        if isStandalone {
+            await refreshStandalone(manual: manual)
+            return
+        }
         guard let material, !refreshing else { return }
         refreshing = true
         defer { refreshing = false }
@@ -256,7 +338,7 @@ final class CompanionStore: ObservableObject {
             }
             OutboxStore.save(pending)
             etag = tag
-            Self.saveCache(s)
+            Self.saveCache(s, Self.pairedCacheFile)
             markSynced()
             // Held only because the last summary we had was older or missing;
             // this one says the Mac reads them, so don't wait a whole sync.
@@ -284,11 +366,34 @@ final class CompanionStore: ObservableObject {
         if manual && syncError == nil { Haptics.success() }
     }
 
-    private func markSynced() {
+    private func markSynced(key: String = CompanionStore.lastSyncKey) {
         syncError = nil
         let now = Date()
         lastSyncAt = now
-        UserDefaults.standard.set(now.timeIntervalSince1970, forKey: Self.lastSyncKey)
+        defaults.set(now.timeIntervalSince1970, forKey: key)
+    }
+
+    /// Standalone refresh: bring bank data into the ledger (if a refresher is
+    /// registered), then rebuild the summary from it. A failed rebuild keeps the
+    /// last good summary on screen, like an offline relay does. `lastSyncAt` is
+    /// the last successful rebuild.
+    private func refreshStandalone(manual: Bool) async {
+        guard let provider = summaryProvider, !refreshing else { return }
+        refreshing = true
+        defer { refreshing = false }
+        if manual { Haptics.thud() }
+
+        let bankProblem = await refresher?.refreshBanks(manual: manual)
+        do {
+            let s = try provider.buildSummary(asOf: Date())
+            withAnimation(M.settle) { summary = s }
+            Self.saveCache(s, Self.standaloneCacheFile)
+            markSynced(key: Self.standaloneLastSyncKey)
+            syncError = bankProblem
+        } catch {
+            syncError = "Couldn't build your summary on this device — showing saved data."
+        }
+        if manual && syncError == nil { Haptics.success() }
     }
 
     // ── Cache ────────────────────────────────────────────────────────
@@ -296,20 +401,20 @@ final class CompanionStore: ObservableObject {
     // Application Support, excluded from backup, and file-protected on iOS so
     // it's unreadable while the phone is locked.
 
-    private static var cacheURL: URL? {
+    private static func cacheURL(_ file: String) -> URL? {
         guard let dir = try? FileManager.default.url(
             for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
         ) else { return nil }
-        return dir.appendingPathComponent("companion-summary.json")
+        return dir.appendingPathComponent(file)
     }
 
-    private static func loadCache() -> Summary? {
-        guard let url = cacheURL, let data = try? Data(contentsOf: url) else { return nil }
+    private static func loadCache(_ file: String) -> Summary? {
+        guard let url = cacheURL(file), let data = try? Data(contentsOf: url) else { return nil }
         return try? SummaryContract.decode(data)
     }
 
-    private static func saveCache(_ s: Summary) {
-        guard var url = cacheURL, let data = try? JSONEncoder().encode(s) else { return }
+    private static func saveCache(_ s: Summary, _ file: String) {
+        guard var url = cacheURL(file), let data = try? JSONEncoder().encode(s) else { return }
         #if os(iOS)
         try? data.write(to: url, options: [.atomic, .completeFileProtection])
         #else
@@ -320,8 +425,8 @@ final class CompanionStore: ObservableObject {
         try? url.setResourceValues(values)
     }
 
-    private static func clearCache() {
-        guard let url = cacheURL else { return }
+    private static func clearCache(_ file: String) {
+        guard let url = cacheURL(file) else { return }
         try? FileManager.default.removeItem(at: url)
     }
 }
