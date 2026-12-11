@@ -11,16 +11,16 @@ enum BankRegistration {
     /// What the connect / settings screens drive. nil = no bank stack.
     private(set) static var manager: BankConnectionManaging?
 
-    /// MERGE POINT: build the real dependencies here and call `install`.
-    ///
-    ///     let context = PersistenceController.shared.container.viewContext
-    ///     let store = <phase 2 BankConnectionStore>(context: context)
-    ///     install(BankRefreshCoordinator(
-    ///         connectors: [<phase 1 SimpleFIN BankConnecting>()],
-    ///         ledger: <phase 2 LedgerSyncing>(context: context),
-    ///         store: store
-    ///     ))
+    /// The real stack: SimpleFIN (URLSession, Keychain, UserDefaults throttle),
+    /// ledger sync and connection records over the shared Core Data container
+    /// (each writes on its own background context).
     static func registerLive() {
+        let persistence = PersistenceController.shared
+        install(BankRefreshCoordinator(
+            connectors: [SimpleFINConnector()],
+            ledger: LedgerSync(persistence: persistence),
+            store: CoreDataConnectionStore(persistence: persistence)
+        ))
     }
 
     /// Makes `coordinator` the app's bank stack: the screens' manager and the

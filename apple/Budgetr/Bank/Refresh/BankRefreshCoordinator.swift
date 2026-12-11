@@ -19,8 +19,10 @@ import Foundation
 /// refresh (launch, foreground, the on-screen minute timer, background) it is
 /// silent. On a manual one it returns a short sentence with the retry time.
 ///
-/// Main-actor because `LedgerSyncing` / `BankConnectionStore` write Core Data
-/// on the view context. The network fetch itself suspends off the main actor.
+/// Main-actor so the screens can drive it directly. The network fetch suspends
+/// off the main actor, and `LedgerSyncing.apply` (synchronous, on its own
+/// background context) runs in a detached task so a large first sync never
+/// blocks the UI. `BankConnectionStore` calls are small and stay inline.
 @MainActor
 final class BankRefreshCoordinator: StandaloneRefreshing, BankConnectionManaging {
     private let connectors: [BankProviderKind: BankConnecting]
@@ -162,7 +164,14 @@ final class BankRefreshCoordinator: StandaloneRefreshing, BankConnectionManaging
         }
 
         do {
-            let result = try ledger.apply(snapshot, connectionId: connection.id)
+            // `apply` is synchronous (performAndWait on a background context).
+            // A first sync writes thousands of rows, so run it off the main
+            // actor and await it rather than blocking the UI.
+            let ledger = self.ledger
+            let connectionId = connection.id
+            let result = try await Task.detached(priority: .userInitiated) {
+                try ledger.apply(snapshot, connectionId: connectionId)
+            }.value
             // Data landed, but the provider asked us to tell the user something
             // (already prefixed with the bank's name).
             return result.warnings.isEmpty ? nil : result.warnings.joined(separator: " · ")

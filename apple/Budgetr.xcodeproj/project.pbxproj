@@ -67,6 +67,7 @@
 		5BF6C24C7A5E6A0A22D8A52B /* CategorySpend.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDDEF8FC55B53DDEC9C0F759 /* CategorySpend.swift */; };
 		5C0EC89B949E2371C2BB2CF3 /* SimpleFINClientTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 037E7AE2EA88BC34C2944B19 /* SimpleFINClientTests.swift */; };
 		5D93836FFFACB0D88FFAD6F9 /* LivePricingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 015DA88B68EC16D547AD7ACA /* LivePricingTests.swift */; };
+		5DEFAD449FE0EC6B4907AC95 /* StandalonePipelineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D550474F5C49539ADC0FCA6 /* StandalonePipelineTests.swift */; };
 		5E1BDF12FC3C47D3B1D28692 /* CoreDataConnectionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64DAB9512060BC9F376406B9 /* CoreDataConnectionStore.swift */; };
 		60523EBB7F9833EAE4B1CA50 /* VendorGrouping.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46FA8EB2F73B59E24E6278A5 /* VendorGrouping.swift */; };
 		619D20D04812579FF6378F4B /* SimpleFINConnectView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA08F5F3534029F8419D3BF9 /* SimpleFINConnectView.swift */; };
@@ -194,6 +195,7 @@
 		581DCB166B8CBA1E54338A5B /* CategoriesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CategoriesView.swift; sourceTree = "<group>"; };
 		5A35A40CB99B49966F9199EC /* Budgetr.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Budgetr.entitlements; sourceTree = "<group>"; };
 		5A536026645A9DD5568BF538 /* ImportController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportController.swift; sourceTree = "<group>"; };
+		5D550474F5C49539ADC0FCA6 /* StandalonePipelineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StandalonePipelineTests.swift; sourceTree = "<group>"; };
 		64DAB9512060BC9F376406B9 /* CoreDataConnectionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreDataConnectionStore.swift; sourceTree = "<group>"; };
 		6814342FB043AA274F3D4122 /* CompanionModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionModel.swift; sourceTree = "<group>"; };
 		68FC64F6AE91E4DB23F8C3A2 /* AutoTagging.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoTagging.swift; sourceTree = "<group>"; };
@@ -384,6 +386,7 @@
 				1A0E0DFE4982591AD44B8147 /* SimpleFINSetupTests.swift */,
 				2659702A6F2080BFE0D55A56 /* SimpleFINSourceTests.swift */,
 				CDA93BAEED379932DC2E2D97 /* StandaloneContractTests.swift */,
+				5D550474F5C49539ADC0FCA6 /* StandalonePipelineTests.swift */,
 				D0EA3C996637678CCBBDF901 /* SummaryBuilderBehaviourTests.swift */,
 				09ED47DC2B3A642A01C57157 /* SummaryBuilderParityTests.swift */,
 				F756300171D848D20D2CD8FC /* SyncTests.swift */,
@@ -718,6 +721,7 @@
 				DABBE83190D05C7A9B478C6C /* SimpleFINTransport.swift in Sources */,
 				1CDAB23E6EE41B8272FBC56F /* StandaloneContractTests.swift in Sources */,
 				02879EC473498F327E4250DC /* StandaloneContracts.swift in Sources */,
+				5DEFAD449FE0EC6B4907AC95 /* StandalonePipelineTests.swift in Sources */,
 				6B9773E19977034D5AC2F4C3 /* SummaryBuilder.swift in Sources */,
 				24B16238F253891BD7AEE319 /* SummaryBuilderBehaviourTests.swift in Sources */,
 				A3931C45D394D3907A551E35 /* SummaryBuilderParityTests.swift in Sources */,

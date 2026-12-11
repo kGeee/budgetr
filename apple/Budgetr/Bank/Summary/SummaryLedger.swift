@@ -117,6 +117,11 @@ extension SummaryLedger {
         func fetch<T: NSManagedObject>(_ type: T.Type, _ entity: String) throws -> [T] {
             let req = NSFetchRequest<T>(entityName: entity)
             req.returnsObjectsAsFaults = false
+            // Bank sync writes on background contexts. The view context merges
+            // those saves asynchronously, so an object it already holds (a
+            // @FetchRequest's rows) can still carry pre-sync values here;
+            // refetching refreshes them from the store instead.
+            req.shouldRefreshRefetchedObjects = true
             return try ctx.fetch(req)
         }
         func uniq<T>(_ rows: [T], _ id: (T) -> String) -> [T] {

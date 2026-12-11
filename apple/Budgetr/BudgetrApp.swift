@@ -9,6 +9,12 @@ struct BudgetrApp: App {
         // Registered before any view resolves a font, or every label silently falls
         // back to the system face and the app stops looking like budgetr.
         FontLoader.registerAll()
+        // Standalone iPhone: both seams are registered before the shell first
+        // touches `CompanionRuntime.store`, which reads them in its init. The
+        // provider goes first — it alone decides whether standalone is in
+        // effect (`isStandalone`); the bank stack only feeds the ledger.
+        // Paired installs keep `AppMode.paired` and never call either.
+        CompanionStore.standaloneSummaryProvider = SummaryBuilder(persistence: PersistenceController.shared)
         BankRegistration.registerLive()
         #if os(iOS)
         Self.styleSystemChrome()
