@@ -1879,6 +1879,9 @@ struct CompanionSettingsView: View {
                 DataPrivacySection().rise(1)
             } else {
                 LinkCard().rise(0)
+                // The way out of paired mode: without it a phone that was
+                // already paired could never reach standalone.
+                ModeSwitchCard().rise(0)
             }
 
             VStack(alignment: .leading, spacing: 8) {
