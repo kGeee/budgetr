@@ -7,6 +7,7 @@ struct ConnectionsSection: View {
     @EnvironmentObject private var companion: CompanionStore
 
     @State private var adding = false
+    @State private var addingPlaid = false
     @State private var pendingRemoval: BankConnection?
     @State private var removalError: String?
 
@@ -24,6 +25,12 @@ struct ConnectionsSection: View {
                 .environmentObject(companion)
                 .bSheet([.large])
         }
+        .sheet(isPresented: $addingPlaid) {
+            NavigationStack { PlaidConnectView() }
+                .environmentObject(connect)
+                .environmentObject(companion)
+                .bSheet([.large])
+        }
         .confirmationDialog(
             "Disconnect \(pendingRemoval?.displayName ?? "this bank")?",
             isPresented: removalBinding,
@@ -31,8 +38,8 @@ struct ConnectionsSection: View {
             presenting: pendingRemoval
         ) { connection in
             Button("Disconnect", role: .destructive) { disconnect(connection) }
-        } message: { _ in
-            Text("This iPhone forgets the SimpleFIN access key and removes this connection's accounts and transactions from the device. Your SimpleFIN account isn't touched.")
+        } message: { connection in
+            Text(Self.removalMessage(connection.provider))
         }
         .alert("Couldn't disconnect", isPresented: errorBinding) {
             Button("OK", role: .cancel) {}
@@ -59,6 +66,7 @@ struct ConnectionsSection: View {
                         )
                     }
                     addRow
+                    if BankRegistration.plaid != nil { addPlaidRow }
                 }
             }
             if let note = footer {
@@ -79,17 +87,34 @@ struct ConnectionsSection: View {
     }
 
     private var addRow: some View {
+        addButton(connect.hasConnections ? "Add another bank" : "Connect your bank", symbol: "plus") { adding = true }
+    }
+
+    private var addPlaidRow: some View {
+        addButton("Add a bank with Plaid", symbol: "key") { addingPlaid = true }
+    }
+
+    static func removalMessage(_ provider: BankProviderKind) -> String {
+        switch provider {
+        case .simplefin:
+            return "This iPhone forgets the SimpleFIN access key and removes this connection's accounts and transactions from the device. Your SimpleFIN account isn't touched."
+        case .plaid:
+            return "This iPhone removes the bank from your Plaid account, forgets its access token, and removes its accounts and transactions from the device."
+        }
+    }
+
+    private func addButton(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
         Button {
             Haptics.tap()
-            adding = true
+            action()
         } label: {
             HStack(spacing: 12) {
-                Image(systemName: "plus")
+                Image(systemName: symbol)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(T.jade)
                     .frame(width: 30, height: 30)
                     .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(T.jade.opacity(0.12)))
-                Text(connect.hasConnections ? "Add another bank" : "Connect your bank")
+                Text(title)
                     .font(F.medium(14.5))
                     .foregroundStyle(T.paper)
                 Spacer()

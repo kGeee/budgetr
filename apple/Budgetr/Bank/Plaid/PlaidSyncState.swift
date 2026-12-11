@@ -83,4 +83,15 @@ final class PlaidSyncStateStore: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         defaults.removeObject(forKey: Self.keyPrefix + connectionId)
     }
+
+    static let clientUserIdKey = "budgetr.plaid.clientUserId"
+
+    /// Plaid's `user.client_user_id`: a random id per install, no personal data.
+    func clientUserId() -> String {
+        lock.lock(); defer { lock.unlock() }
+        if let id = defaults.string(forKey: Self.clientUserIdKey), !id.isEmpty { return id }
+        let id = "budgetr-" + UUID().uuidString.lowercased()
+        defaults.set(id, forKey: Self.clientUserIdKey)
+        return id
+    }
 }

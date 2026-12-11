@@ -14,7 +14,6 @@ struct PlaidConnector: BankConnecting {
     let kind: BankProviderKind = .plaid
 
     static let keychainErrorCode = "PLAID_KEYCHAIN"
-    static let clientUserIdKey = "budgetr.plaid.clientUserId"
 
     static let keysMissing = BankSourceError.provider(
         code: "PLAID_KEYS_MISSING",
@@ -23,7 +22,6 @@ struct PlaidConnector: BankConnecting {
     private let transport: PlaidTransport
     private let credentials: PlaidCredentialStore
     private let state: PlaidSyncStateStore
-    private let defaults: UserDefaults
     private let clock: @Sendable () -> Date
     private let background: @Sendable (@escaping @Sendable () async -> Void) -> Void
 
@@ -39,7 +37,6 @@ struct PlaidConnector: BankConnecting {
         self.transport = transport
         self.credentials = credentials
         self.state = PlaidSyncStateStore(defaults: defaults)
-        self.defaults = defaults
         self.clock = clock
         self.background = background
     }
@@ -74,7 +71,7 @@ struct PlaidConnector: BankConnecting {
     func startHostedLink() async throws -> PlaidLink.Session {
         let client = PlaidClient(transport: transport, keys: try requireKeys())
         let created = try await client.createHostedLinkToken(
-            clientUserId: clientUserId(), completionRedirectURI: PlaidLink.completionRedirectURI)
+            clientUserId: state.clientUserId(), completionRedirectURI: PlaidLink.completionRedirectURI)
         guard let raw = created.hostedLinkUrl, let url = URL(string: raw), url.scheme == "https" else {
             throw BankSourceError.badResponse
         }
@@ -164,13 +161,5 @@ struct PlaidConnector: BankConnecting {
     private func requireKeys() throws -> PlaidKeys {
         guard let keys = keys() else { throw Self.keysMissing }
         return keys
-    }
-
-    /// Plaid's `user.client_user_id`: a random id per install, no personal data.
-    private func clientUserId() -> String {
-        if let id = defaults.string(forKey: Self.clientUserIdKey), !id.isEmpty { return id }
-        let id = "budgetr-" + UUID().uuidString.lowercased()
-        defaults.set(id, forKey: Self.clientUserIdKey)
-        return id
     }
 }
