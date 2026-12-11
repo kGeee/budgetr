@@ -67,7 +67,7 @@ struct Summary: Codable, Equatable {
     let v: Int
     /// Unix seconds — when the Mac generated it.
     let asOf: Int
-    let appliedOpIds: [String]
+    var appliedOpIds: [String]
     var netWorth: NetWorth
     let accounts: [Account]
     let budgets: [Budget]
@@ -99,11 +99,11 @@ struct Summary: Codable, Equatable {
     /// True when `tape` is complete for this month and last, not a sample.
     var hasFullLedger: Bool { ledger != nil }
     // v2 — shared expenses. Absent on installs that have never split a bill.
-    let people: [Person]?
+    var people: [Person]?
     /// Most recent first.
-    let shared: [SharedExpense]?
+    var shared: [SharedExpense]?
     /// Inflows the Mac thinks are paybacks, pending confirmation there.
-    let settleSuggestions: [SettleSuggestion]?
+    var settleSuggestions: [SettleSuggestion]?
     /// The newest outbox the Mac applies; nil from a Mac that predates the
     /// field, which reads v2 only. Gates what the phone sends (`OutboxContract.partition`).
     var outboxVersion: Int? = nil
