@@ -84,6 +84,8 @@ extension StandaloneDataEraser {
             // The live instance the summary provider reads (it caches in
             // memory), so the rebuilt summary loses shared expenses at once.
             sharedStore: (CompanionStore.standaloneOpApplier as? StandaloneOpApplier)?.store ?? FileSharedLedgerStore(),
+            // Category rules and "Suggested" markers (cached in memory too).
+            storeResets: [{ try CategoriseRuntime.store.save(CategoryRuleState()) }],
             files: files)
     }
 }

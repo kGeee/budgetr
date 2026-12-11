@@ -34,6 +34,8 @@ struct StandaloneDataEraser {
     var credentialSweeps: [() throws -> Void] = []
     var container: NSPersistentContainer
     var sharedStore: SharedLedgerStoring?
+    /// Other device-local stores to empty in place (e.g. the category rules).
+    var storeResets: [() throws -> Void] = []
     var files: [URL] = []
     var defaults: UserDefaults = .standard
 
@@ -53,6 +55,9 @@ struct StandaloneDataEraser {
         do { try wipeLedger() } catch { report.problems.append("The ledger couldn't be fully erased: \(error.localizedDescription)") }
         if let sharedStore {
             do { try sharedStore.save(SharedLedgerState()) } catch { report.problems.append("Shared expenses couldn't be cleared.") }
+        }
+        for reset in storeResets {
+            do { try reset() } catch { report.problems.append("Category rules couldn't be cleared.") }
         }
         for url in files where FileManager.default.fileExists(atPath: url.path) {
             do { try FileManager.default.removeItem(at: url) } catch { report.problems.append("Couldn't remove \(url.lastPathComponent).") }
