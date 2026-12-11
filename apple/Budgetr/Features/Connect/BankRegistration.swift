@@ -16,14 +16,20 @@ enum BankRegistration {
     /// The real stack: SimpleFIN (URLSession, Keychain, UserDefaults throttle),
     /// Plaid with the user's own keys (same), ledger sync and connection
     /// records over the shared Core Data container (each writes on its own
-    /// background context).
+    /// background context). Each sync also seeds default categories into an
+    /// empty ledger and refreshes recurring-bill detection.
     static func registerLive() {
         let persistence = PersistenceController.shared
         let plaid = PlaidConnector()
         self.plaid = plaid
         install(BankRefreshCoordinator(
             connectors: [SimpleFINConnector(), plaid],
-            ledger: LedgerSync(persistence: persistence),
+            // After each landed sync: seed the default categories into an empty
+            // ledger (so bank categories resolve), then re-detect recurring bills.
+            ledger: RecurringDetectingLedger(
+                CategorySeedingLedger(LedgerSync(persistence: persistence), persistence: persistence),
+                persistence: persistence
+            ),
             store: CoreDataConnectionStore(persistence: persistence)
         ))
     }

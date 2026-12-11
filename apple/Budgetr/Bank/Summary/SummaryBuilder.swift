@@ -16,11 +16,16 @@ import Foundation
 /// UTC too, so a phone and a Mac agree on which month a budget is in. The zone
 /// is injectable; day stamps on the wire stay UTC whatever it is.
 ///
-/// Not produced on the phone (yet): appliedOpIds (no op store — phase 5),
-/// people / shared / settleSuggestions (empty), recaps and receipt scans (nil),
-/// manual and imported-trade holdings (not in the Core Data model), live
-/// prices for off-Plaid positions, and option strategies (the Swift `Summary`
-/// has no field for them).
+/// Produced elsewhere: recaps here only when `includeRecaps` is set
+/// (SummaryBuilder+Recap.swift; the standalone phone turns it on); appliedOpIds,
+/// people, shared and settleSuggestions are left empty by this builder and
+/// filled in by `StandaloneSummaryProvider` (SummaryBuilder+Shared.swift),
+/// which wraps it in standalone mode.
+///
+/// Not produced on the phone (yet): receipt scans (nil), manual and
+/// imported-trade holdings (not in the Core Data model), live prices for
+/// off-Plaid positions, and option strategies (the Swift `Summary` has no
+/// field for them).
 final class SummaryBuilder: SummaryProviding {
     /// `@budgetr/core` contract constants.
     enum Limits {

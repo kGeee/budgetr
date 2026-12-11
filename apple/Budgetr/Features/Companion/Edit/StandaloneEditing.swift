@@ -15,12 +15,18 @@ enum StandaloneEditing {
         }
         CompanionStore.standaloneOpApplier = StandaloneOpApplier(context: ctx, store: store)
         CompanionStore.standaloneLedgerEditor = CoreDataLedgerEditor(context: ctx)
+        // A standalone ledger that synced before categories were seeded at
+        // sync time gets the defaults now (no-op when it has any, or is empty).
+        if AppMode.load() == .standalone {
+            DefaultCategorySeeding.seedAtLaunchIfNeeded(in: persistence.container)
+        }
     }
 }
 
 extension CompanionStore {
     /// A ledger that has never had categories (SimpleFIN sends none) gets the
-    /// default set, so there is something to pick and budget.
+    /// default set, so there is something to pick and budget. Normally already
+    /// done at sync / launch (`DefaultCategorySeeding`); this is the fallback.
     func seedCategoriesIfNeeded() {
         guard isStandalone, (summary?.categories ?? []).isEmpty else { return }
         applyLedgerEdit { try $0.seedDefaultCategories() }

@@ -39,7 +39,7 @@ struct RecurringView: View {
                     EmptyState(
                         symbol: "arrow.triangle.2.circlepath",
                         title: "No recurring streams",
-                        message: "They're detected during sync on the desktop app."
+                        message: "They appear once a bank sync sees the same charge repeat, usually after two or three cycles."
                     )
                 }
                 .rise(0)
