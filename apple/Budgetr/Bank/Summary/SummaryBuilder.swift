@@ -41,6 +41,8 @@ final class SummaryBuilder: SummaryProviding {
     private let timeZone: TimeZone
     private let includePending: Bool
     private let countUncategorized: Bool
+    /// Add year / quarter recaps, as the web's sync engine does (SummaryBuilder+Recap).
+    var includeRecaps = false
 
     /// - Parameters:
     ///   - context: read on its own queue (`performAndWait`), so the view
@@ -74,13 +76,13 @@ final class SummaryBuilder: SummaryProviding {
         }
         if let readError { throw readError }
         return Self.build(ledger, clock: SummaryClock(now: asOf, timeZone: timeZone),
-                          includePending: includePending, countUncategorized: countUncategorized)
+                          includePending: includePending, countUncategorized: countUncategorized, includeRecaps: includeRecaps)
     }
 
     // ── The pure part ────────────────────────────────────────────────
 
     static func build(_ ledger: SummaryLedger, clock: SummaryClock, includePending: Bool = false,
-                      countUncategorized: Bool = false) -> Summary {
+                      countUncategorized: Bool = false, includeRecaps: Bool = false) -> Summary {
         let q = Queries(ledger: ledger, clock: clock, includePending: includePending, countUncategorized: countUncategorized)
         let positions = q.positions()
 
@@ -110,7 +112,7 @@ final class SummaryBuilder: SummaryProviding {
             shared: [],
             settleSuggestions: [],
             outboxVersion: Limits.outboxVersion,
-            recaps: nil)
+            recaps: includeRecaps ? q.recaps() : nil)
     }
 
     /// build-summary.ts `buildSpark`: ascending, one point per day (last

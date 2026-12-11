@@ -573,6 +573,8 @@ struct CompanionSpendingView: View {
 
         TopMerchants(summary: s, month: month).rise(4)
 
+        if companion.isStandalone { UpcomingBillsCard().rise(4) }
+
         StatementSection(
             title: "Categories",
             count: rows.count,
