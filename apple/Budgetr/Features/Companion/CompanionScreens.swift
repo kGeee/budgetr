@@ -56,16 +56,16 @@ enum CompanionFormat {
         return "\(mins / 60 / 24)d ago"
     }
 
-    /// `Today` / `Yesterday` / `Oct 3`, in UTC like the Mac's day stamps.
+    /// `Today` / `Yesterday` / `Oct 3`, in UTC like the Mac's day stamps. A
+    /// date still ahead (pending, or dated early by the bank) is its date, not
+    /// "Today".
     static func day(_ ts: Int) -> String {
-        let cal = CompanionModel.utc
         let d = Date(timeIntervalSince1970: TimeInterval(ts))
-        let today = cal.startOfDay(for: Date())
-        let diff = cal.dateComponents([.day], from: cal.startOfDay(for: d), to: today).day ?? 0
-        if diff <= 0 { return "Today" }
+        let diff = CompanionModel.daysAgo(ts)
+        if diff == 0 { return "Today" }
         if diff == 1 { return "Yesterday" }
         let f = DateFormatter()
-        f.timeZone = cal.timeZone
+        f.timeZone = CompanionModel.utc.timeZone
         f.dateFormat = "MMM d"
         return f.string(from: d)
     }
@@ -1386,12 +1386,14 @@ struct CompanionActivityView: View {
         let out = g.txns.filter { CompanionModel.isSpend($0, index) }.reduce(0) { $0 - $1.cents }
         let inn = g.txns.filter { CompanionModel.isIncome($0, index) }.reduce(0) { $0 + $1.cents }
         let relative = g.day == "Today" || g.day == "Yesterday"
+        let upcoming = CompanionModel.daysAgo(g.ts) < 0
         let net = [inn > 0 ? "+\(inn.dollars.money())" : nil, out > 0 ? "−\(out.dollars.money())" : nil]
             .compactMap { $0 }.joined(separator: "  ")
         let shared = Set((companion.summary?.shared ?? []).map(\.txnId))
         return VStack(spacing: 0) {
             RuleLabel(
-                leading: relative ? "\(g.day) · \(CompanionFormat.weekday(g.ts))" : g.day,
+                leading: upcoming ? "Upcoming · \(CompanionFormat.weekday(g.ts))"
+                    : relative ? "\(g.day) · \(CompanionFormat.weekday(g.ts))" : g.day,
                 trailing: net.isEmpty ? nil : net,
                 mono: true
             )
@@ -1432,14 +1434,19 @@ struct CompanionActivityView: View {
     /// Earned against spent across what's in view. Transfers — card
     /// payments, moves between your own accounts, fronted shares — are
     /// neither, and are counted on their own so they're visibly not ignored.
+    /// Purchases are split as "Out" counts them: settled and dated up to
+    /// today; pending and future-dated ones are listed apart
+    /// (`CompanionModel.purchases`), so this line and "Out" agree.
     private func flowLine(_ s: Summary, scope: [Summary.Txn], month: CompanionModel.Month, index: [String: Summary.Category]) -> some View {
-        let spent = scope.filter { CompanionModel.isSpend($0, index) }
+        let buys = CompanionModel.purchases(scope, index)
         let earned = scope.filter { CompanionModel.isIncome($0, index) }
         let moved = scope.filter { CompanionModel.flow($0, index) == .transfer }
-        let out = spent.reduce(0) { $0 - $1.cents }
         let inn = earned.reduce(0) { $0 + $1.cents }
+        let held = buys.held.isEmpty ? Text("")
+            : Text("  ·  \(buys.held.count) pending or upcoming ") + Text(buys.heldCents.dollars.moneyCompact()).foregroundStyle(T.paper) + Text(", not in Out yet")
         return (Text(s.hasFullLedger ? "\(scopeLabel(month))  " : "On this tape  ")
-            + Text("\(spent.count) purchase\(spent.count == 1 ? "" : "s") ") + Text(out.dollars.moneyCompact()).foregroundStyle(T.paper)
+            + Text("\(buys.counted.count) purchase\(buys.counted.count == 1 ? "" : "s") ") + Text(buys.countedCents.dollars.moneyCompact()).foregroundStyle(T.paper)
+            + held
             + Text("  ·  \(earned.count) deposit\(earned.count == 1 ? "" : "s") ") + Text("+\(inn.dollars.moneyCompact())").foregroundStyle(T.jade)
             + Text("  ·  \(moved.count) transfer\(moved.count == 1 ? "" : "s"), not counted"))
             .font(F.mono(11))
@@ -1869,6 +1876,7 @@ struct CompanionSettingsView: View {
             if companion.isStandalone {
                 ConnectionsSection().rise(0)
                 StandaloneEditEntries().rise(0)
+                DataPrivacySection().rise(1)
             } else {
                 LinkCard().rise(0)
             }

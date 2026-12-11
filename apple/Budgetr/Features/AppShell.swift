@@ -80,6 +80,10 @@ struct AppShell: View {
     @StateObject private var live = LiveQuotes()
     @StateObject private var connect = ConnectModel(manager: BankRegistration.manager)
     @AppStorage(SampleData.flagKey) private var sampleLoaded = false
+    /// The first-run SimpleFIN flow's saved step. The first sync fills the
+    /// ledger while the flow is still on screen; it stays up until the user
+    /// finishes or backs out of it (`OnboardingProgress.holdsShell`).
+    @AppStorage(OnboardingProgress.key(.firstRun)) private var onboardingData: Data?
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
@@ -158,6 +162,12 @@ struct AppShell: View {
             }
     }
 
+    private var onboardingHoldsConnection: Bool {
+        guard let onboardingData,
+              let saved = try? JSONDecoder().decode(OnboardingProgress.self, from: onboardingData) else { return false }
+        return saved.holdsShell
+    }
+
     @ViewBuilder
     private var shell: some View {
         #if os(iOS)
@@ -167,7 +177,7 @@ struct AppShell: View {
         case .updateRequired:
             NavigationStack { CompanionUpdateRequiredView() }
         case .unpaired:
-            if anyTransaction.isEmpty && !connect.hasConnections {
+            if (anyTransaction.isEmpty && !connect.hasConnections) || onboardingHoldsConnection {
                 NavigationStack { ConnectChoiceView() }
             } else if sizeClass == .compact {
                 PhoneTabs()

@@ -360,3 +360,38 @@ extension Int {
     /// Cents → dollars, for the shared money formatters.
     var dollars: Double { Double(self) / 100 }
 }
+
+// ── Activity: day labels and the purchases line ──────────────────────
+
+extension CompanionModel {
+    /// Whole UTC days from `ts` back to `now`: 0 today, 1 yesterday, negative
+    /// for a date still ahead (a pending row stamped with a future date, or a
+    /// provider dating a transaction early).
+    static func daysAgo(_ ts: Int, now: Date = Date()) -> Int {
+        let day = utc.startOfDay(for: Date(timeIntervalSince1970: TimeInterval(ts)))
+        return utc.dateComponents([.day], from: day, to: utc.startOfDay(for: now)).day ?? 0
+    }
+
+    /// The purchases in view, split the way the "Out" figure counts them.
+    ///
+    /// "Out in <month>" is the summary's `spendByDay`, which (like the web)
+    /// counts only settled rows, and only up to today. The tape also carries
+    /// pending rows and rows dated ahead of today, so totalling every spend on
+    /// it read higher than "Out". `held` is those rows, shown separately so the
+    /// two figures reconcile instead of silently disagreeing.
+    struct Purchases {
+        var counted: [Summary.Txn] = []
+        var held: [Summary.Txn] = []
+        /// Positive cents.
+        var countedCents: Int { counted.reduce(0) { $0 - $1.cents } }
+        var heldCents: Int { held.reduce(0) { $0 - $1.cents } }
+    }
+
+    static func purchases(_ txns: [Summary.Txn], _ index: [String: Summary.Category], now: Date = Date()) -> Purchases {
+        var out = Purchases()
+        for t in txns where isSpend(t, index) {
+            if t.pending || daysAgo(t.ts, now: now) < 0 { out.held.append(t) } else { out.counted.append(t) }
+        }
+        return out
+    }
+}

@@ -13,7 +13,7 @@ settings:
   base:
     # The build number is stamped per upload by scripts/testflight.sh
     # (App Store Connect rejects a repeat), so "1" here is only the local default.
-    MARKETING_VERSION: "1.0.0"
+    MARKETING_VERSION: "1.1.0"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "5.0"
     CODE_SIGN_STYLE: Automatic
@@ -37,9 +37,15 @@ targets:
       - path: Budgetr
     # Keys Xcode's generated Info.plist has no build setting for. Merged with
     # the generated one (GENERATE_INFOPLIST_FILE stays on).
-    #  - ITSAppUsesNonExemptEncryption: the only crypto is AES-GCM over the
-    #    user's own data, which is exempt — declaring it here skips the export
-    #    compliance question on every TestFlight upload.
+    #  - ITSAppUsesNonExemptEncryption: false. The crypto on the device is
+    #    HTTPS through URLSession (the OS's), AES-GCM through CryptoKit (the
+    #    OS's), and one standard algorithm implemented in the app: NaCl
+    #    secretbox (XSalsa20-Poly1305, Sync/SecretBox.swift), which seals the
+    #    paired-Mac summary end to end through the relay. All of it protects
+    #    the user's own data; the app's primary function is personal finance,
+    #    not information security, which is the EAR Cat. 5 Pt. 2 Note 4
+    #    exclusion. Declaring it here skips the export compliance question on
+    #    every TestFlight upload. Revisit if the crypto's purpose changes.
     #  - UILaunchScreen: launch on the ink canvas, not a white flash.
     #  - NSAllowsLocalNetworking: a relay on the LAN (COMPANION_RELAY_URL
     #    pointed at a dev machine) is plain http; the hosted one is https.
@@ -129,6 +135,9 @@ targets:
       - path: Budgetr/Persistence/Model.xcdatamodeld
       - path: Budgetr/Persistence/PersistenceController.swift
       - path: Budgetr/Services/KeychainStore.swift
+      # The SimpleFIN onboarding's decisions (steps, saved progress, token
+      # check, error advice) — Foundation only, no SwiftUI.
+      - path: Budgetr/Features/Connect/Onboarding/OnboardingLogic.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.budgetr.app.tests
