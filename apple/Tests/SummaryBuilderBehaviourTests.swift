@@ -167,6 +167,28 @@ final class SummaryBuilderBehaviourTests: XCTestCase {
 
     // ── Months, windows, zones ───────────────────────────────────────
 
+    /// Standalone (SimpleFIN) has no provider categories: with the option on,
+    /// money out with no category counts in the daily series; money in, pending
+    /// rows and budgets are untouched. Off (the default) stays the web's rule.
+    func testUncategorizedSpendCountsOnlyWhenAskedTo() throws {
+        let day = "2026-11-16"
+        let dayUnix = try XCTUnwrap(WebCompat.dayToUnix(day))
+        let before = try build()
+        try addTxn("u-out", amount: 12.34, date: day, name: "MYSTERY SHOP")
+        try addTxn("u-in", amount: -500, date: day, name: "MYSTERY DEPOSIT")
+        try addTxn("u-pending", amount: 9, date: day, name: "MYSTERY HOLD", pending: true)
+        func cents(_ s: Summary) -> Int { s.spendByDay?.first { $0.d == dayUnix }?.cents ?? 0 }
+
+        let off = try build()
+        XCTAssertEqual(cents(off), cents(before), "default matches the web: uncategorized is not spend")
+
+        try ctx.save()
+        let on = try SummaryBuilder(context: ctx, countUncategorized: true).buildSummary(asOf: asOf)
+        XCTAssertEqual(cents(on), cents(before) + 1234)
+        XCTAssertEqual(on.budgets, before.budgets)
+        XCTAssertEqual(on.budgetSpendByDay, before.budgetSpendByDay)
+    }
+
     func testBudgetMonthFallsBackToLatestSettledMonth() throws {
         // 2026-12-02 UTC: December has no settled transaction yet.
         let dec2 = Date(timeIntervalSince1970: TimeInterval(day("2026-12-02") + 3_600))

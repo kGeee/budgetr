@@ -40,6 +40,7 @@ final class SummaryBuilder: SummaryProviding {
     private let context: NSManagedObjectContext
     private let timeZone: TimeZone
     private let includePending: Bool
+    private let countUncategorized: Bool
 
     /// - Parameters:
     ///   - context: read on its own queue (`performAndWait`), so the view
@@ -47,14 +48,22 @@ final class SummaryBuilder: SummaryProviding {
     ///   - timeZone: the zone "today" is judged in. UTC to match the web.
     ///   - includePending: the web's "count pending transactions" preference
     ///     (off by default there, and the phone has no setting for it yet).
-    init(context: NSManagedObjectContext, timeZone: TimeZone = TimeZone(identifier: "UTC")!, includePending: Bool = false) {
+    ///   - countUncategorized: count money out with no category as spending
+    ///     in the daily-spend series. Off matches the web exactly (Plaid always
+    ///     supplies a category there). The standalone phone turns it on,
+    ///     because SimpleFIN supplies none and spend would otherwise read $0
+    ///     until every transaction is tagged. Budgets are unaffected.
+    init(context: NSManagedObjectContext, timeZone: TimeZone = TimeZone(identifier: "UTC")!,
+         includePending: Bool = false, countUncategorized: Bool = false) {
         self.context = context
         self.timeZone = timeZone
         self.includePending = includePending
+        self.countUncategorized = countUncategorized
     }
 
-    convenience init(persistence: PersistenceController, timeZone: TimeZone = TimeZone(identifier: "UTC")!) {
-        self.init(context: persistence.container.viewContext, timeZone: timeZone)
+    convenience init(persistence: PersistenceController, timeZone: TimeZone = TimeZone(identifier: "UTC")!,
+                     countUncategorized: Bool = false) {
+        self.init(context: persistence.container.viewContext, timeZone: timeZone, countUncategorized: countUncategorized)
     }
 
     func buildSummary(asOf: Date) throws -> Summary {
@@ -64,13 +73,15 @@ final class SummaryBuilder: SummaryProviding {
             do { ledger = try SummaryLedger.read(from: context) } catch { readError = error }
         }
         if let readError { throw readError }
-        return Self.build(ledger, clock: SummaryClock(now: asOf, timeZone: timeZone), includePending: includePending)
+        return Self.build(ledger, clock: SummaryClock(now: asOf, timeZone: timeZone),
+                          includePending: includePending, countUncategorized: countUncategorized)
     }
 
     // ── The pure part ────────────────────────────────────────────────
 
-    static func build(_ ledger: SummaryLedger, clock: SummaryClock, includePending: Bool = false) -> Summary {
-        let q = Queries(ledger: ledger, clock: clock, includePending: includePending)
+    static func build(_ ledger: SummaryLedger, clock: SummaryClock, includePending: Bool = false,
+                      countUncategorized: Bool = false) -> Summary {
+        let q = Queries(ledger: ledger, clock: clock, includePending: includePending, countUncategorized: countUncategorized)
         let positions = q.positions()
 
         let budgets = q.budgets()
@@ -126,15 +137,17 @@ extension SummaryBuilder {
         let ledger: SummaryLedger
         let clock: SummaryClock
         let includePending: Bool
+        let countUncategorized: Bool
 
         private let categoriesById: [String: SummaryLedger.Category]
         private let categoryForPrimary: [String: String]
         private let matched: Set<String>
 
-        init(ledger: SummaryLedger, clock: SummaryClock, includePending: Bool) {
+        init(ledger: SummaryLedger, clock: SummaryClock, includePending: Bool, countUncategorized: Bool = false) {
             self.ledger = ledger
             self.clock = clock
             self.includePending = includePending
+            self.countUncategorized = countUncategorized
             var byId: [String: SummaryLedger.Category] = [:]
             var byPrimary: [String: String] = [:]
             for c in ledger.categories {
@@ -343,7 +356,9 @@ extension SummaryBuilder {
         func dailySpend() -> [(date: String, spent: Double)] {
             let from = clock.day(offset: -Limits.dailySpendDays)
             let rows = spendRows.filter { r in
-                guard r.date >= from, let id = r.categoryId, let c = categoriesById[id] else { return false }
+                guard r.date >= from else { return false }
+                // No category (or a dangling id, which reads as uncategorized).
+                guard let c = r.categoryId.flatMap({ categoriesById[$0] }) else { return countUncategorized }
                 return c.group == "spending"
             }
             return sumBy(rows) { $0.date }.sorted { WebCompat.sqlLess($0.0, $1.0) }.map { ($0.0, $0.1) }
