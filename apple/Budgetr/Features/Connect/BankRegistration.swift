@@ -10,14 +10,19 @@ import Foundation
 enum BankRegistration {
     /// What the connect / settings screens drive. nil = no bank stack.
     private(set) static var manager: BankConnectionManaging?
+    /// Plaid's keys and Hosted Link steps, for the Plaid screens. nil = no Plaid.
+    private(set) static var plaid: PlaidConnector?
 
     /// The real stack: SimpleFIN (URLSession, Keychain, UserDefaults throttle),
-    /// ledger sync and connection records over the shared Core Data container
-    /// (each writes on its own background context).
+    /// Plaid with the user's own keys (same), ledger sync and connection
+    /// records over the shared Core Data container (each writes on its own
+    /// background context).
     static func registerLive() {
         let persistence = PersistenceController.shared
+        let plaid = PlaidConnector()
+        self.plaid = plaid
         install(BankRefreshCoordinator(
-            connectors: [SimpleFINConnector()],
+            connectors: [SimpleFINConnector(), plaid],
             ledger: LedgerSync(persistence: persistence),
             store: CoreDataConnectionStore(persistence: persistence)
         ))

@@ -4,10 +4,9 @@ import SwiftUI
 /// bank straight to this iPhone, or pair with budgetr on a Mac.
 ///
 /// SimpleFIN leads because it is one pasted token. Pairing is the existing
-/// `PairingView`, unchanged. Plaid is named, honestly, as coming.
+/// `PairingView`, unchanged. Plaid, with the user's own developer keys, is the
+/// quieter third option.
 struct ConnectChoiceView: View {
-    @State private var plaidExpanded = false
-
     var body: some View {
         BScreen("Welcome", eyebrow: "Get started") {
             intro.rise(0)
@@ -40,9 +39,15 @@ struct ConnectChoiceView: View {
             .simultaneousGesture(TapGesture().onEnded { Haptics.tap() })
             .rise(2)
 
-            PlaidComingRow(expanded: $plaidExpanded).rise(3)
+            NavigationLink {
+                PlaidConnectView()
+            } label: {
+                PlaidChoiceRow()
+            }
+            .buttonStyle(.plain)
+            .simultaneousGesture(TapGesture().onEnded { Haptics.tap() })
+            .rise(3)
         }
-        .animation(M.settle, value: plaidExpanded)
     }
 
     private var intro: some View {
@@ -108,47 +113,25 @@ private struct ChoiceCard: View {
     }
 }
 
-/// "Use Plaid instead" — there is no Plaid client on the phone yet, so this
-/// explains rather than pretends.
-struct PlaidComingRow: View {
-    @Binding var expanded: Bool
-
+/// "Use Plaid instead": for people with their own Plaid developer keys.
+private struct PlaidChoiceRow: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Button {
-                Haptics.tap()
-                expanded.toggle()
-            } label: {
-                header
-            }
-            .buttonStyle(.plain)
-            if expanded {
-                Text("Plaid on iPhone is coming. Until then, connect Plaid banks in budgetr on your Mac and pair this phone, or use SimpleFIN here.")
-                    .font(F.body(12.5))
-                    .foregroundStyle(T.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .transition(.opacity)
-            }
-        }
-        .padding(.horizontal, 4)
-    }
-
-    private var header: some View {
         HStack(spacing: 8) {
             Text("Use Plaid instead")
                 .font(F.medium(13.5))
                 .foregroundStyle(T.muted)
-            Text("COMING SOON")
+            Text("YOUR OWN KEYS")
                 .font(F.monoSemibold(9))
                 .foregroundStyle(T.faint)
                 .padding(.horizontal, 6)
                 .padding(.vertical, 2)
                 .overlay(Capsule().strokeBorder(T.line, lineWidth: 0.75))
             Spacer()
-            Image(systemName: expanded ? "chevron.up" : "chevron.down")
+            Image(systemName: "chevron.right")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(T.faint)
         }
+        .padding(.horizontal, 4)
         .contentShape(Rectangle())
     }
 }
