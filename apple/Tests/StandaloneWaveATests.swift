@@ -48,7 +48,7 @@ final class StandaloneWaveATests: XCTestCase {
         let clock = TestClock(SFTest.now)
         let body = String(decoding: try Fixtures.data("simplefin-accounts.json"), as: UTF8.self)
         let source = SimpleFINSource(
-            connectionId: "sfin_wave", accessURL: SFTest.access, transport: FakeSimpleFINTransport([.http(200, body)]),
+            connectionId: "sfin_wave", accessURL: SFTest.access, transport: FakeSimpleFINTransport([.http(200, body), .http(200, body)]),
             throttle: SimpleFINFetchThrottle(defaults: defaults), clock: { clock.now })
         try CoreDataConnectionStore(persistence: persistence)
             .upsertConnection(id: "sfin_wave", provider: .simplefin, displayName: "SimpleFIN", at: clock.now)

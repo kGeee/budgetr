@@ -28,7 +28,7 @@ final class SimpleFINFetchThrottle: @unchecked Sendable {
 /// One SimpleFIN connection (one Access URL), able to fetch its accounts.
 ///
 /// Window (unix seconds, from `lastSuccessfulFetch`): first sync = 90 days
-/// ending now + 1 day; later = last fetch − 5 days, never earlier than 90 days
+/// ending now + 1 day, asked for in two 45-day requests; later = last fetch − 5 days, never earlier than 90 days
 /// before the end. Throttle: at most one request an hour per connection, judged
 /// from the later of the persisted last request time and `lastSuccessfulFetch`;
 /// `force` skips it. The throttle is stamped whenever the server answered (any
@@ -72,10 +72,18 @@ struct SimpleFINSource: BankSource {
         }
 
         let window = SimpleFINMapping.syncWindow(lastFetchedAt: lastSuccessfulFetch.map(Self.seconds), now: nowSec)
-        let body = try await client.fetchAccountSet(accessURL: accessURL, window: window, now: start) {
-            throttle.recordFetch(connectionId: connectionId, at: clock())
+        // All parts or nothing: a failed part throws, so a half-fetched window
+        // never reaches the ledger (which reads a missing pending row as gone).
+        var snapshot: BankSnapshot?
+        for part in SimpleFINMapping.requestWindows(window) {
+            let body = try await client.fetchAccountSet(accessURL: accessURL, window: part, now: start) {
+                throttle.recordFetch(connectionId: connectionId, at: clock())
+            }
+            let answer = try SimpleFINMapping.snapshot(from: body, window: window, fetchedAt: clock())
+            snapshot = snapshot.map { SimpleFINMapping.merge($0, answer) } ?? answer
         }
-        return try SimpleFINMapping.snapshot(from: body, window: window, fetchedAt: clock())
+        guard let snapshot else { throw BankSourceError.badResponse }
+        return snapshot
     }
 
     private static func seconds(_ d: Date) -> Int { Int(d.timeIntervalSince1970.rounded(.down)) }

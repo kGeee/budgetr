@@ -37,18 +37,56 @@ final class SimpleFINSourceTests: XCTestCase {
         return Dictionary(uniqueKeysWithValues: items.map { ($0.name, $0.value ?? "") })
     }
 
-    func testFirstFetchUsesThe90DayWindowAndBuildsASnapshot() async throws {
+    /// SimpleFIN Bridge asks for at most 45 days a request, so the 90-day first
+    /// sync is two requests, oldest half first, merged into one snapshot.
+    func testFirstFetchAsksFor90DaysInTwo45DayRequestsAndBuildsOneSnapshot() async throws {
         let clock = TestClock(SFTest.now)
-        let t = FakeSimpleFINTransport([.http(200, okBody)])
+        let t = FakeSimpleFINTransport([.http(200, okBody), .http(200, okBody)])
         let snap = try await makeSource(t, clock).fetch(since: nil)
-        let q = query(t.requests[0])
+        XCTAssertEqual(t.requestCount, 2)
+        let q = query(t.requests[0]), q2 = query(t.requests[1])
         XCTAssertEqual(q["start-date"], String(SFTest.now + SFTest.day - 90 * SFTest.day))
-        XCTAssertEqual(q["end-date"], String(SFTest.now + SFTest.day))
+        XCTAssertEqual(q["end-date"], String(SFTest.now + SFTest.day - 45 * SFTest.day))
+        XCTAssertEqual(q2["start-date"], q["end-date"])
+        XCTAssertEqual(q2["end-date"], String(SFTest.now + SFTest.day))
         XCTAssertEqual(q["pending"], "1")
+        XCTAssertEqual(snap.accounts.count, 1)
+        XCTAssertEqual(snap.accounts.first?.transactions.count, 1, "a row both halves carry is kept once")
+        XCTAssertEqual(snap.windowStart, Date(timeIntervalSince1970: TimeInterval(SFTest.now + SFTest.day - 90 * SFTest.day)))
         XCTAssertEqual(snap.accounts.first?.transactions.first?.pending, true)
         XCTAssertEqual(snap.messages.map(\.text), ["Heads up."])
         XCTAssertEqual(snap.institutionName, "SimpleFIN")
         XCTAssertEqual(snap.windowEnd, Date(timeIntervalSince1970: TimeInterval(SFTest.now + SFTest.day)))
+    }
+
+    func testTheTwoHalvesAreMergedLatestBalancesAllTransactions() async throws {
+        let older = #"{"accounts":[{"id":"A","name":"Checking","currency":"USD","balance":"10","balance-date":1765000000,"transactions":[{"id":"old","posted":1,"amount":"-1","description":"X"}]},{"id":"B","name":"Closed","currency":"USD","balance":"0","balance-date":1765000000,"transactions":[]}]}"#
+        let newer = #"{"accounts":[{"id":"A","name":"Checking","currency":"USD","balance":"25","balance-date":1765000000,"transactions":[{"id":"new","posted":1,"amount":"-2","description":"Y"}]}]}"#
+        let t = FakeSimpleFINTransport([.http(200, older), .http(200, newer)])
+        let snap = try await makeSource(t, TestClock(SFTest.now)).fetch(since: nil)
+        let a = try XCTUnwrap(snap.accounts.first { $0.id == "sfin:A" })
+        XCTAssertEqual(a.currentBalance, 25, "the later answer's balance")
+        XCTAssertEqual(Set(a.transactions.map(\.id)), ["sfin:A:old", "sfin:A:new"])
+        XCTAssertNotNil(snap.accounts.first { $0.id == "sfin:B" }, "an account only the older half listed is kept")
+    }
+
+    func testAFailedHalfFailsTheWholeFetch() async {
+        let t = FakeSimpleFINTransport([.http(200, okBody), .http(500, "")])
+        do {
+            _ = try await makeSource(t, TestClock(SFTest.now)).fetch(since: nil)
+            XCTFail("expected an error")
+        } catch {
+            XCTAssertEqual((error as? BankSourceError)?.code, "SIMPLEFIN_HTTP_500")
+        }
+    }
+
+    func testRequestWindows() {
+        let day = SimpleFINMapping.daySeconds
+        XCTAssertEqual(SimpleFINMapping.requestWindows((0, 45 * day)).map(\.end), [45 * day])
+        XCTAssertEqual(SimpleFINMapping.requestWindows((0, 6 * day)).count, 1)
+        let three = SimpleFINMapping.requestWindows((0, 100 * day))
+        XCTAssertEqual(three.map(\.start), [0, 45 * day, 90 * day])
+        XCTAssertEqual(three.map(\.end), [45 * day, 90 * day, 100 * day])
     }
 
     func testLaterFetchOverlapsByFiveDays() async throws {
@@ -61,7 +99,8 @@ final class SimpleFINSourceTests: XCTestCase {
 
     func testThrottleBlocksASecondFetchWithinTheHourUnlessForced() async throws {
         let clock = TestClock(SFTest.now)
-        let t = FakeSimpleFINTransport([.http(200, okBody), .http(200, okBody), .http(200, okBody)])
+        // `since: nil` is a full 90-day fetch: two requests each time.
+        let t = FakeSimpleFINTransport(Array(repeating: .http(200, okBody), count: 6))
         let source = makeSource(t, clock)
         _ = try await source.fetch(since: nil, force: true)
 
@@ -72,14 +111,14 @@ final class SimpleFINSourceTests: XCTestCase {
         } catch BankSourceError.rateLimited(let retry) {
             XCTAssertEqual(retry, Date(timeIntervalSince1970: TimeInterval(SFTest.now + 3600)))
         }
-        XCTAssertEqual(t.requestCount, 1, "throttled fetch sends nothing")
+        XCTAssertEqual(t.requestCount, 2, "throttled fetch sends nothing")
 
         _ = try await source.fetch(since: nil, force: true)
-        XCTAssertEqual(t.requestCount, 2, "force skips the throttle")
+        XCTAssertEqual(t.requestCount, 4, "force skips the throttle")
 
         clock.advance(60 * 60)
         _ = try await source.fetch(since: nil)
-        XCTAssertEqual(t.requestCount, 3, "due again after an hour")
+        XCTAssertEqual(t.requestCount, 6, "due again after an hour")
     }
 
     func testThrottleUsesLastSuccessfulFetchToo() async {
@@ -108,7 +147,7 @@ final class SimpleFINSourceTests: XCTestCase {
         } catch {
             XCTAssertEqual((error as? BankSourceError)?.code, "RATE_LIMITED")
         }
-        XCTAssertEqual(t.requestCount, 1)
+        XCTAssertEqual(t.requestCount, 2, "only the first fetch's two requests")
     }
 
     func testServerErrorsStampTheThrottleButTransportFailuresDoNot() async throws {
@@ -132,7 +171,7 @@ final class SimpleFINSourceTests: XCTestCase {
     func testConnectClaimsStoresAndReturnsTheConnectionId() async throws {
         let clock = TestClock(SFTest.now)
         let store = InMemorySimpleFINCredentialStore()
-        let t = FakeSimpleFINTransport([.http(200, "\(SFTest.access)\n"), .http(200, okBody)])
+        let t = FakeSimpleFINTransport([.http(200, "\(SFTest.access)\n"), .http(200, okBody), .http(200, okBody)])
         let connector = SimpleFINConnector(transport: t, credentials: store, defaults: defaults, clock: { clock.now })
 
         let id = try await connector.connect(setupToken: SFTest.b64(SFTest.claim))

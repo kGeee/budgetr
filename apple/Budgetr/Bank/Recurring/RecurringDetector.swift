@@ -106,6 +106,10 @@ enum RecurringDetector {
         static let semiMonthlySpread = 1.1
         static let sameAmount = 0.05
         static let varyingMeanOf = 6
+        /// Most exact prices one amount cluster may hold and still be read as
+        /// separate plans. More than this is a shop the user visits often (a
+        /// grocery store, a cafe), where any one price recurs by chance.
+        static let maxPlansPerCluster = 3
     }
 
     /// A ledger transaction, as the detector sees it.
@@ -179,7 +183,7 @@ enum RecurringDetector {
                 } else {
                     // Two similar-priced plans at one merchant: try each exact price alone.
                     let byCents = Dictionary(grouping: cluster) { WebCompat.cents(abs($0.amount)) }
-                    guard byCents.count > 1 else { continue }
+                    guard byCents.count > 1, byCents.count <= Thresholds.maxPlansPerCluster else { continue }
                     for cents in byCents.keys.sorted() { if let s = fit(byCents[cents]!, today: today) { found.append(s) } }
                 }
             }

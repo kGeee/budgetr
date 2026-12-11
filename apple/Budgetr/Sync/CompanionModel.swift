@@ -18,6 +18,18 @@ enum CompanionModel {
         return c
     }()
 
+    /// The instant the UTC day math should treat as "now".
+    ///
+    /// Every day in a `Summary` is a calendar day stamped at UTC midnight. A
+    /// paired Mac judges "today" in UTC too, so the phone follows it. On its
+    /// own, the phone has to go by its own clock: shifting `now` by the local
+    /// offset makes the UTC calendar read the day the user is living in.
+    static func wallClock(_ now: Date = Date(), mode: AppMode = AppMode.load(),
+                          zone: TimeZone = .autoupdatingCurrent) -> Date {
+        guard mode == .standalone else { return now }
+        return now.addingTimeInterval(TimeInterval(zone.secondsFromGMT(for: now)))
+    }
+
     struct Month {
         let startSec: Int
         let prevStartSec: Int
@@ -25,7 +37,7 @@ enum CompanionModel {
         let daysInMonth: Int
         let label: String
 
-        init(now: Date = Date()) {
+        init(now: Date = CompanionModel.wallClock()) {
             let cal = CompanionModel.utc
             let parts = cal.dateComponents([.year, .month, .day], from: now)
             let start = cal.date(from: DateComponents(year: parts.year, month: parts.month, day: 1)) ?? now
@@ -367,7 +379,7 @@ extension CompanionModel {
     /// Whole UTC days from `ts` back to `now`: 0 today, 1 yesterday, negative
     /// for a date still ahead (a pending row stamped with a future date, or a
     /// provider dating a transaction early).
-    static func daysAgo(_ ts: Int, now: Date = Date()) -> Int {
+    static func daysAgo(_ ts: Int, now: Date = CompanionModel.wallClock()) -> Int {
         let day = utc.startOfDay(for: Date(timeIntervalSince1970: TimeInterval(ts)))
         return utc.dateComponents([.day], from: day, to: utc.startOfDay(for: now)).day ?? 0
     }
@@ -387,7 +399,7 @@ extension CompanionModel {
         var heldCents: Int { held.reduce(0) { $0 - $1.cents } }
     }
 
-    static func purchases(_ txns: [Summary.Txn], _ index: [String: Summary.Category], now: Date = Date()) -> Purchases {
+    static func purchases(_ txns: [Summary.Txn], _ index: [String: Summary.Category], now: Date = CompanionModel.wallClock()) -> Purchases {
         var out = Purchases()
         for t in txns where isSpend(t, index) {
             if t.pending || daysAgo(t.ts, now: now) < 0 { out.held.append(t) } else { out.counted.append(t) }

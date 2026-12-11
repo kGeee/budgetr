@@ -16,7 +16,7 @@ struct UpcomingBillsCard: View {
     static let days = 14
 
     private var due: [CDRecurringStream] {
-        let today = LedgerDates.day(Date())
+        let today = LedgerDates.localDay()
         let horizon = RecurringDates.addDays(today, Self.days) ?? today
         return streams.filter { s in
             guard let d = s.predictedNextDate else { return false }

@@ -83,7 +83,8 @@ final class StandalonePipelineTests: XCTestCase {
 
     func testFixtureFlowsThroughTheWholePipelineAndIsIdempotent() async throws {
         let clock = TestClock(now)
-        let transport = FakeSimpleFINTransport([.http(200, fixtureBody), .http(200, fixtureBody)])
+        // The first fetch is two 45-day requests; the refresh after it is one.
+        let transport = FakeSimpleFINTransport(Array(repeating: .http(200, fixtureBody), count: 3))
         let src = source(transport, clock)
         let ledger = LedgerSync(persistence: persistence)
         let store = CoreDataConnectionStore(persistence: persistence)
@@ -108,7 +109,7 @@ final class StandalonePipelineTests: XCTestCase {
         // Second run, past the hourly throttle, the same server answer.
         clock.advance(2 * 3600)
         let second = try await src.fetch(since: conn.lastSyncAt)
-        XCTAssertEqual(transport.requestCount, 2)
+        XCTAssertEqual(transport.requestCount, 3)
         let r2 = try ledger.apply(second, connectionId: connectionId)
         XCTAssertEqual(r2.added, 0)
         XCTAssertEqual(r2.modified, 7, "web parity: every re-read row counts as modified")
@@ -126,7 +127,7 @@ final class StandalonePipelineTests: XCTestCase {
     /// even for objects it already holds (AppShell's @FetchRequest rows).
     func testSummaryOnTheViewContextSeesALaterBackgroundSync() async throws {
         let clock = TestClock(now)
-        let transport = FakeSimpleFINTransport([.http(200, fixtureBody)])
+        let transport = FakeSimpleFINTransport([.http(200, fixtureBody), .http(200, fixtureBody)])
         let ledger = LedgerSync(persistence: persistence)
         try CoreDataConnectionStore(persistence: persistence)
             .upsertConnection(id: connectionId, provider: .simplefin, displayName: "SimpleFIN", at: clock.now)
@@ -142,6 +143,7 @@ final class StandalonePipelineTests: XCTestCase {
         XCTAssertNotEqual(changed, fixtureBody)
         clock.advance(2 * 3600)
         transport.enqueue(.http(200, changed))
+        transport.enqueue(.http(200, changed))
         _ = try ledger.apply(try await source(transport, clock).fetch(since: nil, force: true), connectionId: connectionId)
 
         let s = try SummaryBuilder(persistence: persistence).buildSummary(asOf: clock.now)
@@ -153,7 +155,7 @@ final class StandalonePipelineTests: XCTestCase {
 
     func testConnectThroughTheCoordinatorClaimsSyncsAndBuildsTheSummary() async throws {
         let clock = TestClock(now)
-        let transport = FakeSimpleFINTransport([.http(200, SFTest.access), .http(200, fixtureBody)])
+        let transport = FakeSimpleFINTransport([.http(200, SFTest.access), .http(200, fixtureBody), .http(200, fixtureBody)])
         let credentials = InMemorySimpleFINCredentialStore()
         let connector = SimpleFINConnector(
             transport: transport, credentials: credentials, defaults: defaults, clock: { clock.now })
@@ -170,7 +172,7 @@ final class StandalonePipelineTests: XCTestCase {
         XCTAssertEqual(outcome.firstSyncMessage, "Fidelity: Re-authenticate at your bank.")
         XCTAssertEqual(try credentials.accessURL(forConnection: id), SFTest.access, "credential kept")
         XCTAssertEqual(transport.requests.first?.url?.absoluteString, SFTest.claim)
-        XCTAssertEqual(transport.requestCount, 2, "claim + one forced fetch")
+        XCTAssertEqual(transport.requestCount, 3, "claim + one forced 90-day fetch (two requests)")
 
         let connections = try coordinator.connections()
         XCTAssertEqual(connections.map(\.id), [id])
@@ -186,14 +188,14 @@ final class StandalonePipelineTests: XCTestCase {
         clock.advance(10 * 60)
         let quiet = await coordinator.refreshBanks(manual: false)
         XCTAssertNil(quiet)
-        XCTAssertEqual(transport.requestCount, 2)
+        XCTAssertEqual(transport.requestCount, 3)
 
         // Past the hour, the same answer again changes nothing.
         clock.advance(2 * 3600)
         transport.enqueue(.http(200, fixtureBody))
         let rows = try count("CDTransaction")
         _ = await coordinator.refreshBanks(manual: false)
-        XCTAssertEqual(transport.requestCount, 3)
+        XCTAssertEqual(transport.requestCount, 4)
         XCTAssertEqual(try count("CDTransaction"), rows)
         let s2 = try SummaryBuilder(persistence: persistence).buildSummary(asOf: clock.now)
         XCTAssertEqual(try timeless(s1), try timeless(s2))

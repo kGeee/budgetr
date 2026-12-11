@@ -173,7 +173,7 @@ final class StandaloneOpApplier: StandaloneOpApplying {
         let day = Date(timeIntervalSince1970: TimeInterval(o.ts))
         state.settlements.append(.init(
             id: Self.newId("settle"), personId: personId, transactionId: o.txnId,
-            amount: Double(o.cents) / 100, date: Self.utcDay(day), createdAt: o.ts))
+            amount: Double(o.cents) / 100, date: LedgerDates.localDay(day), createdAt: o.ts))
         if let t = o.txnId, let txn = try EditFetch.first(CDTransaction.self, id: t, in: context) {
             txn.userCategory = reimbursable
             txn.reviewed = true
@@ -182,10 +182,4 @@ final class StandaloneOpApplier: StandaloneOpApplying {
         return true
     }
 
-    static func utcDay(_ d: Date) -> String {
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = TimeZone(identifier: "UTC")!
-        let c = cal.dateComponents([.year, .month, .day], from: d)
-        return String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!)
-    }
 }

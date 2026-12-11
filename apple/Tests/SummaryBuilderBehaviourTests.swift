@@ -189,6 +189,22 @@ final class SummaryBuilderBehaviourTests: XCTestCase {
         XCTAssertEqual(on.budgetSpendByDay, before.budgetSpendByDay)
     }
 
+    /// 10:55 PM in Los Angeles on Nov 30 is already Dec 1 in UTC. Judged on
+    /// the phone's clock the budget month is still November, even with a row
+    /// the bank has already dated Dec 1; judged in UTC it has rolled over.
+    func testBudgetMonthFollowsTheGivenZoneNotUTC() throws {
+        let la = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        let evening = Date(timeIntervalSince1970: TimeInterval(day("2026-12-01") + 6 * 3_600 + 55 * 60))
+        try addTxn("tz-dec1", amount: 9, date: "2026-12-01", name: "BLUE BOTTLE", category: "cat_food")
+        try ctx.save()
+        func food(_ s: Summary) -> Int? { s.budgets.first { $0.category == "cat_food" }?.spentCents }
+
+        let utc = try SummaryBuilder(context: ctx).buildSummary(asOf: evening)
+        let local = try SummaryBuilder(context: ctx, timeZone: la).buildSummary(asOf: evening)
+        XCTAssertEqual(food(utc), 900, "December in UTC")
+        XCTAssertEqual(food(local), 12_650, "still November in Los Angeles")
+    }
+
     func testBudgetMonthFallsBackToLatestSettledMonth() throws {
         // 2026-12-02 UTC: December has no settled transaction yet.
         let dec2 = Date(timeIntervalSince1970: TimeInterval(day("2026-12-02") + 3_600))

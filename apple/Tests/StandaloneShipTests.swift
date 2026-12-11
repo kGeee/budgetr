@@ -358,4 +358,25 @@ final class ActivityDayTests: XCTestCase {
         XCTAssertEqual(p.held.map(\.id), ["b", "c"])
         XCTAssertEqual(p.heldCents, 750)
     }
+
+    // MARK: - "Today" on the phone's own clock
+
+    /// 06:55 UTC on Dec 11 is 10:55 PM on Dec 10 in Los Angeles.
+    func testStandaloneDayMathFollowsThePhonesClock() throws {
+        let la = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        let dec10 = Int(try XCTUnwrap(CompanionModel.utc.date(from: DateComponents(year: 2026, month: 12, day: 10))).timeIntervalSince1970)
+        let now = Date(timeIntervalSince1970: TimeInterval(dec10 + 86_400 + 6 * 3_600 + 55 * 60))
+
+        let phone = CompanionModel.wallClock(now, mode: .standalone, zone: la)
+        XCTAssertEqual(CompanionModel.daysAgo(dec10, now: phone), 0, "Dec 10 is today")
+        XCTAssertEqual(CompanionModel.daysAgo(dec10 + 86_400, now: phone), -1, "Dec 11 is still ahead")
+        XCTAssertEqual(CompanionModel.Month(now: phone).dayOfMonth, 10)
+        XCTAssertEqual(LedgerDates.localDay(now, zone: la), "2026-12-10")
+        XCTAssertEqual(LedgerDates.day(now), "2026-12-11")
+
+        // Paired: the Mac's summary is UTC-judged, so the phone follows it.
+        let paired = CompanionModel.wallClock(now, mode: .paired, zone: la)
+        XCTAssertEqual(paired, now)
+        XCTAssertEqual(CompanionModel.daysAgo(dec10, now: paired), 1)
+    }
 }

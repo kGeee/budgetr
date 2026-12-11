@@ -370,6 +370,13 @@ enum LedgerDates {
 
     /// "YYYY-MM-DD" in UTC (web `epochToDate`).
     static func day(_ date: Date) -> String { formatter.string(from: date) }
+
+    /// "YYYY-MM-DD" on the user's own clock. Transaction dates are calendar
+    /// days with no zone attached, so "today" has to be the day the phone
+    /// shows: judged in UTC, the evening in the Americas is already tomorrow.
+    static func localDay(_ date: Date = Date(), zone: TimeZone = .autoupdatingCurrent) -> String {
+        day(date.addingTimeInterval(TimeInterval(zone.secondsFromGMT(for: date))))
+    }
 }
 
 enum LedgerFetch {

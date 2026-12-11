@@ -30,6 +30,45 @@ enum SimpleFINMapping {
         return (max(last - overlapDays * daySeconds, earliest), end)
     }
 
+    /// SimpleFIN Bridge asks for at most this many days in one request (longer
+    /// ranges draw a warning and "may be capped").
+    static let maxRequestDays = 45
+
+    /// `window` cut into consecutive requests of at most `maxRequestDays`,
+    /// oldest first. A first sync (90 days) is two requests; a routine refresh
+    /// is one.
+    static func requestWindows(_ window: (start: Int, end: Int)) -> [(start: Int, end: Int)] {
+        let step = maxRequestDays * daySeconds
+        guard window.end - window.start > step else { return [window] }
+        var out: [(start: Int, end: Int)] = []
+        var from = window.start
+        while from < window.end {
+            let to = min(from + step, window.end)
+            out.append((from, to))
+            from = to
+        }
+        return out
+    }
+
+    /// Two answers for adjoining parts of one window, as one snapshot. Balances,
+    /// holdings and names come from the later answer; transactions are the
+    /// union (the later answer wins a row both carry); messages are kept once.
+    static func merge(_ older: BankSnapshot, _ newer: BankSnapshot) -> BankSnapshot {
+        var accounts = newer.accounts
+        let index = Dictionary(uniqueKeysWithValues: accounts.enumerated().map { ($1.id, $0) })
+        for old in older.accounts {
+            guard let i = index[old.id] else { accounts.append(old); continue }
+            let have = Set(accounts[i].transactions.map(\.id))
+            accounts[i].transactions.append(contentsOf: old.transactions.filter { !have.contains($0.id) })
+        }
+        var messages = older.messages
+        for m in newer.messages where !messages.contains(m) { messages.append(m) }
+        return BankSnapshot(provider: newer.provider, fetchedAt: newer.fetchedAt,
+                            windowStart: min(older.windowStart, newer.windowStart),
+                            windowEnd: max(older.windowEnd, newer.windowEnd),
+                            institutionName: newer.institutionName, accounts: accounts, messages: messages)
+    }
+
     /// Whether a fetch is allowed now, given the last one.
     static func fetchDue(lastFetchedAt: Int?, now: Int) -> Bool {
         guard let last = lastFetchedAt, last <= now else { return true }

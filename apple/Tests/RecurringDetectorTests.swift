@@ -177,4 +177,20 @@ final class RecurringDetectorTests: XCTestCase {
             + txns("SPOTIFY", 11.99, ["2026-09-03", "2026-10-03", "2026-11-03"])
         XCTAssertEqual(D.detect(t, today: "2026-11-18"), D.detect(t.reversed(), today: "2026-11-18"))
     }
+
+    /// A shop visited every day, with prices that happen to repeat weekly, is
+    /// not seven weekly bills. (SimpleFIN's demo bank looks exactly like this
+    /// and raised 20 "about to bill" alerts on first sync.)
+    func testAShopVisitedDailyIsNotRecurring() {
+        let prices = [80.0, 85.5, 90.0, 104.47, 111.12, 117.78, 124.43]
+        var dates: [String] = []
+        var amounts: [Double] = []
+        for i in 0..<84 {
+            let unix = WebCompat.dayToUnix("2026-09-01")! + i * 86_400
+            dates.append(LedgerDates.day(Date(timeIntervalSince1970: TimeInterval(unix))))
+            amounts.append(prices[i % prices.count])
+        }
+        let streams = D.detect(txns("Grocery store", 0, dates, amounts: amounts), today: "2026-11-24")
+        XCTAssertTrue(streams.isEmpty, "found \(streams.map(\.id))")
+    }
 }

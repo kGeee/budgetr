@@ -52,7 +52,8 @@ final class SummaryBuilder: SummaryProviding {
     /// - Parameters:
     ///   - context: read on its own queue (`performAndWait`), so the view
     ///     context or a background context both work.
-    ///   - timeZone: the zone "today" is judged in. UTC to match the web.
+    ///   - timeZone: the zone "today" is judged in. UTC to match the web; the
+    ///     standalone app passes the phone's own zone.
     ///   - includePending: the web's "count pending transactions" preference
     ///     (off by default there, and the phone has no setting for it yet).
     ///   - countUncategorized: count money out with no category as spending
