@@ -15,6 +15,9 @@ struct BudgetrApp: App {
         // effect (`isStandalone`); the bank stack only feeds the ledger.
         // Paired installs keep `AppMode.paired` and never call either.
         CompanionStore.standaloneSummaryProvider = SummaryBuilder(persistence: PersistenceController.shared, countUncategorized: true)
+        // Edits on the phone: wraps the provider above so the summary carries
+        // shared expenses, and registers the ledger editor and op applier.
+        StandaloneEditing.registerLive()
         BankRegistration.registerLive()
         #if os(iOS)
         Self.styleSystemChrome()

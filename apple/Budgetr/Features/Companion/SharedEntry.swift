@@ -162,7 +162,7 @@ struct SplitBillSheet: View {
             Button("Cancel", role: .cancel) {}
             Button("Add") { addPerson() }
         } message: {
-            Text(companion.isStandalone ? "Splitting with people needs a paired Mac for now, so this won't show up yet." : "They're added on your Mac when it next syncs.")
+            Text(companion.isStandalone ? "They're added on this iPhone." : "They're added on your Mac when it next syncs.")
         }
     }
 
