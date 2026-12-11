@@ -9,6 +9,7 @@ struct BudgetrApp: App {
         // Registered before any view resolves a font, or every label silently falls
         // back to the system face and the app stops looking like budgetr.
         FontLoader.registerAll()
+        BankRegistration.registerLive()
         #if os(iOS)
         Self.styleSystemChrome()
         #endif

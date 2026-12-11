@@ -33,6 +33,7 @@ struct SettingsView: View {
     var body: some View {
         BScreen("More", eyebrow: "budgetr · \(version)") {
             #if os(iOS)
+            ConnectionsSection().rise(0)
             group("Companion") {
                 action("Pair with your Mac", "qrcode.viewfinder", tint: T.jade) {
                     showingPairing = true

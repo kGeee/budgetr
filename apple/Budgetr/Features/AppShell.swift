@@ -68,15 +68,17 @@ final class AppModel: ObservableObject {
 /// so switching sections costs one tap and the current one is always visible.
 /// Regular width (iPad, Mac) keeps the sidebar, which is right there.
 ///
-/// On iOS, pairing with the Mac comes first: a paired phone shows the Mac's
-/// published summary; an unpaired one with no ledger opens on the pairing
-/// screen, with the .db import and sample data as the quieter ways in.
+/// On iOS, a paired phone shows the Mac's published summary; an unpaired one
+/// with no ledger and no bank connection opens on the first-run choice
+/// (connect a bank, or pair with the Mac), with the .db import and sample data
+/// as the quieter ways in on the pairing screen.
 struct AppShell: View {
     @Environment(\.managedObjectContext) private var context
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var app = AppModel()
     @StateObject private var companion = CompanionRuntime.store
     @StateObject private var live = LiveQuotes()
+    @StateObject private var connect = ConnectModel(manager: BankRegistration.manager)
     @AppStorage(SampleData.flagKey) private var sampleLoaded = false
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -107,6 +109,7 @@ struct AppShell: View {
             .environmentObject(app)
             .environmentObject(companion)
             .environmentObject(live)
+            .environmentObject(connect)
             // EmptyStorePrompt (from the 0.15 first-run work) opens the importer
             // through the environment; route it to the one importer AppModel owns.
             .environment(\.triggerImport, { app.showingImporter = true })
@@ -164,8 +167,8 @@ struct AppShell: View {
         case .updateRequired:
             NavigationStack { CompanionUpdateRequiredView() }
         case .unpaired:
-            if anyTransaction.isEmpty {
-                NavigationStack { PairingView() }
+            if anyTransaction.isEmpty && !connect.hasConnections {
+                NavigationStack { ConnectChoiceView() }
             } else if sizeClass == .compact {
                 PhoneTabs()
             } else {

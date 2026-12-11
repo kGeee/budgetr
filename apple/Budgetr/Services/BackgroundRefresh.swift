@@ -49,6 +49,10 @@ enum BackgroundRefresh {
         schedule()
         let store = CompanionRuntime.store
         guard store.isPaired else { return }
+        // TODO(standalone): in standalone mode this refresh also runs the bank
+        // refresher (CompanionStore.refreshStandalone). Before relying on it,
+        // check SimpleFIN fetches fit iOS's ~30 s app-refresh budget, or move
+        // bank sync to its own BGProcessingTask.
         await store.refresh()
     }
 }
