@@ -162,7 +162,7 @@ struct SplitBillSheet: View {
             Button("Cancel", role: .cancel) {}
             Button("Add") { addPerson() }
         } message: {
-            Text("They're added on your Mac when it next syncs.")
+            Text(companion.isStandalone ? "Splitting with people needs a paired Mac for now, so this won't show up yet." : "They're added on your Mac when it next syncs.")
         }
     }
 
@@ -1236,7 +1236,7 @@ struct RecordPaybackSheet: View {
 
                     StatementSection(title: "From") {
                         if people.isEmpty {
-                            Text("No people yet — add them on your Mac.").font(F.body(13)).foregroundStyle(T.muted)
+                            Text(companion.isStandalone ? "No people yet." : "No people yet — add them on your Mac.").font(F.body(13)).foregroundStyle(T.muted)
                                 .padding(.vertical, 14)
                         }
                         ForEach(people) { p in

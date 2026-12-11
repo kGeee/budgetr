@@ -46,7 +46,9 @@ struct CompanionSharedView: View {
                         EmptyState(
                             symbol: "person.2",
                             title: "Nothing split yet",
-                            message: "Split a bill on your Mac and it shows up here — who owes you, for what, and when they've paid you back."
+                            message: companion.isStandalone
+                                ? "Splitting bills with people needs a paired Mac for now."
+                                : "Split a bill on your Mac and it shows up here — who owes you, for what, and when they've paid you back."
                         )
                     }
                     .rise(0)
@@ -78,7 +80,7 @@ struct CompanionSharedView: View {
                 Task { await companion.addPerson(name: name, handle: handle) }
             }
         } message: {
-            Text("They're added on your Mac when it next syncs.")
+            Text(companion.isStandalone ? "Splitting with people needs a paired Mac for now, so this won't show up yet." : "They're added on your Mac when it next syncs.")
         }
     }
 
@@ -289,8 +291,10 @@ private struct AwaitingSummaryPlaceholder: View {
         Card {
             EmptyState(
                 symbol: "antenna.radiowaves.left.and.right",
-                title: "Waiting for your Mac",
-                message: "Shared balances arrive with the next summary your Mac publishes."
+                title: companion.isStandalone ? "Nothing shared yet" : "Waiting for your Mac",
+                message: companion.isStandalone
+                    ? "Splitting bills with people needs a paired Mac for now."
+                    : "Shared balances arrive with the next summary your Mac publishes."
             ) {
                 PillButton(title: companion.refreshing ? "Checking…" : "Check now", systemImage: "arrow.clockwise") {
                     Task { await companion.refresh(manual: true) }

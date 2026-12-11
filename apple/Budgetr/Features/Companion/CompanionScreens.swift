@@ -38,7 +38,10 @@ struct CompanionStatusLine: View {
     private var text: String? {
         if let e = companion.syncError { return e }
         if companion.refreshing { return "Syncing…" }
-        if companion.isStale { return "Showing data from \(CompanionFormat.ago(companion.lastSyncAt)) — your Mac may be asleep." }
+        if companion.isStale {
+            let ago = CompanionFormat.ago(companion.lastSyncAt)
+            return companion.isStandalone ? "Showing data from \(ago). Pull to refresh." : "Showing data from \(ago) — your Mac may be asleep."
+        }
         return nil
     }
 }
@@ -117,10 +120,12 @@ private struct AwaitingSummary: View {
             Card {
                 VStack(spacing: 14) {
                     RadarGlyph()
-                    Text("Waiting for your Mac")
+                    Text(companion.isStandalone ? "Getting your numbers" : "Waiting for your Mac")
                         .font(F.display(22))
                         .foregroundStyle(T.paper)
-                    Text("Paired. budgetr on your Mac publishes a summary each time it syncs — keep it running, then pull to refresh.")
+                    Text(companion.isStandalone
+                         ? "budgetr is reading your connected banks. Pull to refresh if this takes a while."
+                         : "Paired. budgetr on your Mac publishes a summary each time it syncs — keep it running, then pull to refresh.")
                         .font(F.body(14))
                         .foregroundStyle(T.muted)
                         .multilineTextAlignment(.center)
@@ -492,7 +497,7 @@ struct CompanionSpendingView: View {
             if let s { CategorySpendSheet(row: row, summary: s, month: month) }
         }
         .sheet(isPresented: $showingWallet) {
-            if let s { WalletSheet(summary: s) }
+            if let s { WalletSheet(summary: s, standalone: companion.isStandalone) }
         }
         .recapCover(isPresented: $showingRecap, recaps: s?.recaps ?? [])
     }
@@ -644,7 +649,7 @@ struct CompanionSpendingView: View {
             }
         } else {
             StatementHero(eyebrow: "Spent this month", cents: totals.spentCents, size: 56) {
-                VerdictText(comparison(totals, month: month) + Text(" No budgets set — add them on your Mac."))
+                VerdictText(comparison(totals, month: month) + Text(companion.isStandalone ? " No budgets set yet." : " No budgets set — add them on your Mac."))
             }
         }
     }
@@ -823,7 +828,7 @@ struct CompanionSpendingView: View {
                             }
                         }
                     } else {
-                        empty(limit > 0 && pace == nil
+                        empty(limit > 0 && pace == nil && !companion.isStandalone
                               ? "Update budgetr on your Mac to see the budget pace."
                               : "Not enough of the month yet to draw a pace.")
                     }
@@ -1073,6 +1078,7 @@ private struct CategorySpendSheet: View {
 /// Net worth, alerts and accounts — one tap from Spending.
 private struct WalletSheet: View {
     let summary: Summary
+    var standalone = false
 
     private static let kindOrder = ["depository", "investment", "credit", "loan", "other"]
 
@@ -1130,7 +1136,9 @@ private struct WalletSheet: View {
                             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(T.coral.opacity(0.3), lineWidth: 0.75))
                         }
                     }
-                    Text("Dismiss alerts on your Mac.").font(F.body(11)).foregroundStyle(T.muted).padding(.top, 6)
+                    if !standalone {
+                        Text("Dismiss alerts on your Mac.").font(F.body(11)).foregroundStyle(T.muted).padding(.top, 6)
+                    }
                 }
 
                 ForEach(Self.kindOrder.filter { groups[$0] != nil }, id: \.self) { kind in
@@ -1192,7 +1200,7 @@ private struct FreshnessLine: View {
         if companion.syncError == nil && !companion.refreshing && !companion.isStale {
             HStack(spacing: 8) {
                 Circle().fill(T.jade).frame(width: 7, height: 7).accessibilityHidden(true)
-                Text("From your Mac, \(CompanionFormat.ago(Date(timeIntervalSince1970: TimeInterval(asOf))))")
+                Text("\(companion.isStandalone ? "Updated" : "From your Mac,") \(CompanionFormat.ago(Date(timeIntervalSince1970: TimeInterval(asOf))))")
                     .font(F.body(12))
                     .foregroundStyle(T.muted)
             }
@@ -1292,8 +1300,8 @@ struct CompanionActivityView: View {
                     }
                 }
                 Text(s.hasFullLedger
-                     ? "Every transaction since \(Self.previousLabel(month)) 1 — \(s.tape.count) in all. Older ones stay on your Mac."
-                     : "The \(s.tape.count) most recent — the full ledger stays on your Mac.")
+                     ? "Every transaction since \(Self.previousLabel(month)) 1 — \(s.tape.count) in all.\(companion.isStandalone ? "" : " Older ones stay on your Mac.")"
+                     : "The \(s.tape.count) most recent\(companion.isStandalone ? "." : " — the full ledger stays on your Mac.")")
                     .font(F.body(12))
                     .foregroundStyle(T.muted)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -1490,7 +1498,9 @@ struct CompanionBudgetsView: View {
             CompanionStatusLine()
             if let s = companion.summary {
                 if s.budgets.isEmpty {
-                    EmptyState(symbol: "chart.pie", title: "No budgets yet", message: "Set budgets on your Mac and they'll appear here, paced against the month.")
+                    EmptyState(symbol: "chart.pie", title: "No budgets yet", message: companion.isStandalone
+                                   ? "Budgets can't be set on this iPhone yet. When they can, they'll appear here, paced against the month."
+                                   : "Set budgets on your Mac and they'll appear here, paced against the month.")
                         .rise(0)
                 } else {
                     let pos = CompanionModel.budgetPosition(s)
@@ -1637,14 +1647,16 @@ struct CompanionHoldingsView: View {
             if let book {
                 let s = book.summary
                 if s.positions.isEmpty && s.investments == nil {
-                    EmptyState(symbol: "chart.line.uptrend.xyaxis", title: "No holdings", message: "Investment accounts linked on your Mac show up here.")
+                    EmptyState(symbol: "chart.line.uptrend.xyaxis", title: "No holdings", message: companion.isStandalone
+                                   ? "Investment accounts from your connected banks show up here."
+                                   : "Investment accounts linked on your Mac show up here.")
                         .rise(0)
                 } else {
                     header(s, book: book).rise(0)
                     if !s.positions.isEmpty { positions(s).rise(1) }
                     movers(s).rise(2)
                     if let inv = s.investments, !inv.sectors.isEmpty { sectors(inv, colors: sectorColors(s)).rise(3) }
-                    Text("Read-only. Cost basis and lots stay on your Mac.")
+                    Text(companion.isStandalone ? "Read-only." : "Read-only. Cost basis and lots stay on your Mac.")
                         .font(F.body(12)).foregroundStyle(T.muted).frame(maxWidth: .infinity, alignment: .leading)
                 }
             } else {
