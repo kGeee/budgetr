@@ -649,7 +649,7 @@ struct CompanionSpendingView: View {
             }
         } else {
             StatementHero(eyebrow: "Spent this month", cents: totals.spentCents, size: 56) {
-                VerdictText(comparison(totals, month: month) + Text(companion.isStandalone ? " No budgets set yet." : " No budgets set — add them on your Mac."))
+                VerdictText(comparison(totals, month: month) + Text(companion.isStandalone ? " No budgets set yet — add them under Budgets." : " No budgets set — add them on your Mac."))
             }
         }
     }
@@ -1062,6 +1062,7 @@ private struct CategorySpendSheet: View {
                 Eyebrow("Recent").padding(.top, 24).padding(.bottom, 4)
                 ForEach(Array(txns.enumerated()), id: \.element.id) { i, t in
                     TxnRow(txn: t, index: index)
+                        .editableTransaction(t)
                         .overlay(alignment: .top) { if i > 0 { Hairline().padding(.leading, 50) } }
                 }
                 if txns.isEmpty {
@@ -1396,6 +1397,7 @@ struct CompanionActivityView: View {
             .accessibilityAddTraits(.isHeader)
             ForEach(g.txns) { t in
                 ActivityRow(txn: t, index: index, dot: dots[t.category] ?? T.muted, split: shared.contains(t.id))
+                    .editableTransaction(t)
                     .contextMenu {
                         // Long-press a purchase to split it — the dinner you
                         // fronted is usually spotted here, not in Shared.
@@ -1489,18 +1491,28 @@ struct CompanionActivityView: View {
 struct CompanionBudgetsView: View {
     @EnvironmentObject private var companion: CompanionStore
     @State private var open: CompanionModel.CategorySpend?
+    @State private var managing = false
 
     var body: some View {
         let month = CompanionModel.Month()
         let daysLeft = max(0, month.daysInMonth - month.dayOfMonth)
 
-        BScreen("Budgets", eyebrow: "\(month.label) · \(daysLeft) day\(daysLeft == 1 ? "" : "s") left") {
+        BScreen("Budgets", eyebrow: "\(month.label) · \(daysLeft) day\(daysLeft == 1 ? "" : "s") left", trailing: {
+            if companion.isStandalone {
+                IconChip(systemName: "slider.horizontal.3", label: "Edit budgets") { managing = true }
+            }
+        }) {
             CompanionStatusLine()
             if let s = companion.summary {
-                if s.budgets.isEmpty {
-                    EmptyState(symbol: "chart.pie", title: "No budgets yet", message: companion.isStandalone
-                                   ? "Budgets can't be set on this iPhone yet. When they can, they'll appear here, paced against the month."
-                                   : "Set budgets on your Mac and they'll appear here, paced against the month.")
+                if s.budgets.isEmpty && companion.isStandalone {
+                    EmptyState(symbol: "chart.pie", title: "No budgets yet",
+                               message: "Give a category a monthly amount and it appears here, paced against the month.") {
+                        PillButton(title: "Set a budget", systemImage: "plus", role: .primary) { managing = true }
+                    }
+                    .rise(0)
+                } else if s.budgets.isEmpty {
+                    EmptyState(symbol: "chart.pie", title: "No budgets yet",
+                               message: "Set budgets on your Mac and they'll appear here, paced against the month.")
                         .rise(0)
                 } else {
                     let pos = CompanionModel.budgetPosition(s)
@@ -1518,6 +1530,7 @@ struct CompanionBudgetsView: View {
         .sheet(item: $open) { row in
             if let s = companion.summary { CategorySpendSheet(row: row, summary: s, month: month) }
         }
+        .sheet(isPresented: $managing) { BudgetsManagerSheet() }
     }
 
     /// Left across every budget, and the Mac's reading of the pace.
@@ -1853,6 +1866,7 @@ struct CompanionSettingsView: View {
             // Standalone: the banks are the source, not a Mac.
             if companion.isStandalone {
                 ConnectionsSection().rise(0)
+                StandaloneEditEntries().rise(0)
             } else {
                 LinkCard().rise(0)
             }

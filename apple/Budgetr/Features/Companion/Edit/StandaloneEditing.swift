@@ -1,0 +1,131 @@
+import SwiftUI
+
+/// Wires the standalone edit path at launch: the ledger editor, the on-device
+/// op applier, and the summary provider that reports shared expenses. Call
+/// after `CompanionStore.standaloneSummaryProvider` is registered — it wraps
+/// whatever builder is there. Paired installs register these too but never
+/// reach them (every entry point checks `isStandalone`).
+enum StandaloneEditing {
+    @MainActor
+    static func registerLive(persistence: PersistenceController = .shared) {
+        let ctx = persistence.container.viewContext
+        let store = FileSharedLedgerStore()
+        if let base = CompanionStore.standaloneSummaryProvider, !(base is StandaloneSummaryProvider) {
+            CompanionStore.standaloneSummaryProvider = StandaloneSummaryProvider(base: base, context: ctx, store: store)
+        }
+        CompanionStore.standaloneOpApplier = StandaloneOpApplier(context: ctx, store: store)
+        CompanionStore.standaloneLedgerEditor = CoreDataLedgerEditor(context: ctx)
+    }
+}
+
+extension CompanionStore {
+    /// A ledger that has never had categories (SimpleFIN sends none) gets the
+    /// default set, so there is something to pick and budget.
+    func seedCategoriesIfNeeded() {
+        guard isStandalone, (summary?.categories ?? []).isEmpty else { return }
+        applyLedgerEdit { try $0.seedDefaultCategories() }
+    }
+}
+
+extension View {
+    /// Standalone only: tapping the row opens the transaction's edit sheet.
+    /// Paired mode leaves the row exactly as it was.
+    func editableTransaction(_ txn: Summary.Txn) -> some View {
+        modifier(EditableTransaction(txn: txn))
+    }
+}
+
+private struct EditableTransaction: ViewModifier {
+    @EnvironmentObject private var companion: CompanionStore
+    let txn: Summary.Txn
+    @State private var open = false
+
+    func body(content: Content) -> some View {
+        if companion.isStandalone {
+            content
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    Haptics.tap()
+                    open = true
+                }
+                .accessibilityAddTraits(.isButton)
+                .accessibilityHint("Edit its category, note and review")
+                .sheet(isPresented: $open) { TransactionEditSheet(txn: txn) }
+        } else {
+            content
+        }
+    }
+}
+
+/// The More-tab entry for the standalone editors.
+struct StandaloneEditEntries: View {
+    @State private var showingCategories = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionHeader(title: "Your ledger")
+            Card(padding: 0) {
+                Button {
+                    Haptics.tap()
+                    showingCategories = true
+                } label: {
+                    entryRow("tag", "Categories", detail: "Add, rename, archive")
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .sheet(isPresented: $showingCategories) { CategoriesManagerSheet() }
+    }
+
+    private func entryRow(_ symbol: String, _ label: String, detail: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(.system(size: 12.5, weight: .medium))
+                .foregroundStyle(T.muted)
+                .frame(width: 28, height: 28)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(T.panel2))
+            Text(label).font(F.body(14)).foregroundStyle(T.paper)
+            Spacer()
+            Text(detail).font(F.body(12.5)).foregroundStyle(T.muted).lineLimit(1)
+            Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(T.muted)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+        .contentShape(Rectangle())
+    }
+}
+
+/// Shared field chrome for the edit sheets: a muted label over a text field
+/// and a strong rule, as in the split sheet's note.
+struct EditField: View {
+    let label: String
+    let placeholder: String
+    @Binding var text: String
+    var decimal = false
+    var onCommit: () -> Void = {}
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(label).font(F.medium(13)).foregroundStyle(T.muted)
+            field
+                .font(decimal ? F.mono(17) : F.body(15))
+                .foregroundStyle(T.paper)
+                .frame(minHeight: 44)
+                .onSubmit(onCommit)
+            Rule(strong: true)
+        }
+    }
+
+    @ViewBuilder
+    private var field: some View {
+        #if os(iOS)
+        if decimal {
+            TextField(placeholder, text: $text).keyboardType(.decimalPad)
+        } else {
+            TextField(placeholder, text: $text)
+        }
+        #else
+        TextField(placeholder, text: $text)
+        #endif
+    }
+}

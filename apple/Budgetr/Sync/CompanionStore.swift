@@ -109,6 +109,12 @@ final class CompanionStore: ObservableObject {
     static var standaloneSummaryProvider: SummaryProviding?
     /// Pulls bank data into the ledger before each standalone rebuild. Optional.
     static var standaloneRefresher: StandaloneRefreshing?
+    /// Applies outbox ops (split, payback, add person) on device in standalone
+    /// mode, where no Mac will. nil = they stay pending, as before.
+    static var standaloneOpApplier: StandaloneOpApplying?
+    /// Category / budget / transaction edits in standalone mode. See
+    /// `applyLedgerEdit(_:)`.
+    static var standaloneLedgerEditor: LedgerEditing?
 
     private let injectedProvider: SummaryProviding?
     private let injectedRefresher: StandaloneRefreshing?
@@ -230,6 +236,15 @@ final class CompanionStore: ObservableObject {
     /// Queues an edit for the Mac and sends it straight away if it can.
     /// It shows as pending until the Mac confirms it in a summary.
     func submit(_ op: CompanionOp) async {
+        if isStandalone, Self.standaloneOpApplier != nil {
+            // Applied here and now; one that can't apply yet (its transaction
+            // or person is missing) stays pending in memory and is retried on
+            // every rebuild, or discarded by the user.
+            pending.append(op)
+            Haptics.success()
+            rebuildStandaloneSummary()
+            return
+        }
         pending.append(op)
         persistPending()
         Haptics.success()
@@ -279,6 +294,8 @@ final class CompanionStore: ObservableObject {
         #if DEBUG
         if CompanionDemo.isActive { return }
         #endif
+        // Standalone ops never travel; the paired queue on disk isn't theirs.
+        if isStandalone { return }
         OutboxStore.save(pending)
     }
 
@@ -384,16 +401,55 @@ final class CompanionStore: ObservableObject {
         if manual { Haptics.thud() }
 
         let bankProblem = await refresher?.refreshBanks(manual: manual)
+        if buildStandalone(provider) { syncError = bankProblem }
+        if manual && syncError == nil { Haptics.success() }
+    }
+
+    /// Applies any pending standalone ops, rebuilds the summary from the
+    /// ledger and keeps it. Returns false (and sets `syncError`) when the
+    /// build failed.
+    @discardableResult
+    private func buildStandalone(_ provider: SummaryProviding) -> Bool {
+        if !pending.isEmpty, let applier = Self.standaloneOpApplier {
+            _ = try? applier.apply(pending)
+        }
         do {
             let s = try provider.buildSummary(asOf: Date())
-            withAnimation(M.settle) { summary = s }
+            let applied = Set(s.appliedOpIds)
+            withAnimation(M.settle) {
+                summary = s
+                pending.removeAll { applied.contains($0.id) }
+            }
             Self.saveCache(s, Self.standaloneCacheFile)
             markSynced(key: Self.standaloneLastSyncKey)
-            syncError = bankProblem
+            return true
         } catch {
             syncError = "Couldn't build your summary on this device — showing saved data."
+            return false
         }
-        if manual && syncError == nil { Haptics.success() }
+    }
+
+    /// Standalone only: rebuilds the summary from the ledger without touching
+    /// the banks — the cheap refresh after an edit made on this phone.
+    func rebuildStandaloneSummary() {
+        guard isStandalone, let provider = summaryProvider else { return }
+        buildStandalone(provider)
+    }
+
+    /// Standalone only: runs one edit against the on-device ledger, then
+    /// rebuilds the summary so every screen shows it. Returns false when there
+    /// is no editor (paired mode) or the edit failed.
+    @discardableResult
+    func applyLedgerEdit(_ edit: (LedgerEditing) throws -> Void) -> Bool {
+        guard isStandalone, let editor = Self.standaloneLedgerEditor else { return false }
+        do {
+            try edit(editor)
+        } catch {
+            Haptics.error()
+            return false
+        }
+        rebuildStandaloneSummary()
+        return true
     }
 
     // ── Cache ────────────────────────────────────────────────────────
