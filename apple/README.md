@@ -76,13 +76,51 @@ native app ships with Xcode's own tooling instead, under the same Apple team:
 
 Build numbers are a UTC stamp (`yymmdd.HHMM`), so uploads from a desk and from
 CI share one increasing sequence. Export compliance is pre-answered in
-`Budgetr/Support/Info.plist` (the only crypto is exempt), so uploads don't stop
-to ask. The `Apple` workflow builds both platforms and runs the domain tests on
+`project.yml` (`ITSAppUsesNonExemptEncryption: false`; the reasoning is in the
+comment there), so uploads don't stop to ask. The `Apple` workflow builds both platforms and runs the domain tests on
 every push that touches `apple/`.
 
 On a fresh install with no ledger, the Spending screen offers **Explore with
 sample data** — a believable ~90-day ledger, clearly ribboned, removed in one
 tap — so a tester can judge every screen before AirDropping `budgetr.db`.
+
+## Standalone mode (iPhone, no Mac)
+
+The iPhone can run on its own: banks sync straight to the phone and every number
+is built on the device.
+
+```
+Budgetr/Bank/SimpleFIN, Plaid    BankSource per provider; credentials in the Keychain (this device only)
+Budgetr/Bank/Refresh             BankRefreshCoordinator: fetch → LedgerSync → record failures; hourly
+                                 SimpleFIN throttle, a rate limit is silent, first sync is the only forced one
+Budgetr/Bank/LedgerSync          writes snapshots into the Core Data ledger (CDItem/CDAccount/CDTransaction…)
+Budgetr/Bank/Summary             SummaryBuilder: ledger → the same Summary the Mac publishes (parity-tested)
+Budgetr/Bank/Edits               on-device edits, shared expenses, StandaloneDataEraser
+Budgetr/Features/Connect         first-run choice, SimpleFIN onboarding (Onboarding/), Plaid, Connections,
+                                 Data & privacy
+Sync/CompanionStore              AppMode .standalone → refresh() = bank refresh + summary rebuild
+Services/BackgroundRefresh       BGAppRefreshTask: same refresh, bounded to 25 s, re-requested every 4 h
+```
+
+SimpleFIN onboarding is five steps (what you need → SimpleFIN account and banks →
+setup token → paste → connected). Progress is saved per step (never the token), so
+leaving for SimpleFIN's site resumes in place. **More → Data & privacy** erases
+every connection, credential and the ledger and returns the app to first run.
+
+Tests (macOS, no app host; covers everything under `Budgetr/Bank` plus the
+onboarding logic): `scripts/test.sh`.
+
+A signed simulator build. An unsigned build can't use the Keychain, so SimpleFIN
+keys won't save; sign ad hoc instead:
+
+```sh
+xcodebuild -project Budgetr.xcodeproj -scheme Budgetr \
+  -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+  CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= build
+```
+
+The privacy manifest is `Budgetr/Support/PrivacyInfo.xcprivacy` (bundled as a
+resource by XcodeGen): no tracking, no collected data, UserDefaults reason CA92.1.
 
 ## Pair with your Mac (companion mode)
 

@@ -30,7 +30,8 @@ protocol StandaloneOpApplying: AnyObject {
 /// Data, where spend is computed. Core Data saves first, then the JSON.
 final class StandaloneOpApplier: StandaloneOpApplying {
     private let context: NSManagedObjectContext
-    private let store: SharedLedgerStoring
+    /// Shared with the summary provider; the data eraser resets it in place.
+    let store: SharedLedgerStoring
 
     init(context: NSManagedObjectContext, store: SharedLedgerStoring) {
         self.context = context

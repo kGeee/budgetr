@@ -19,6 +19,11 @@ import Foundation
 /// refresh (launch, foreground, the on-screen minute timer, background) it is
 /// silent. On a manual one it returns a short sentence with the retry time.
 ///
+/// ## Cancellation
+/// A refresh whose task is cancelled (iOS ending a background refresh) stops
+/// before the next connection, and a fetch that fails because of it is not
+/// recorded as a failure.
+///
 /// Main-actor so the screens can drive it directly. The network fetch suspends
 /// off the main actor, and `LedgerSyncing.apply` (synchronous, on its own
 /// background context) runs in a detached task so a large first sync never
@@ -64,6 +69,9 @@ final class BankRefreshCoordinator: StandaloneRefreshing, BankConnectionManaging
         }
         var problems: [String] = []
         for connection in list {
+            // Out of time (a background refresh expiring): stop asking, and
+            // leave the rest for the next refresh.
+            if Task.isCancelled { break }
             if let problem = await sync(connection, manual: manual, force: false) {
                 problems.append(problem)
             }
@@ -85,6 +93,11 @@ final class BankRefreshCoordinator: StandaloneRefreshing, BankConnectionManaging
     }
 
     func connect(setupToken raw: String, provider: BankProviderKind) async throws -> BankConnectOutcome {
+        try await connect(setupToken: raw, provider: provider, progress: { _ in })
+    }
+
+    func connect(setupToken raw: String, provider: BankProviderKind,
+                 progress: @escaping @MainActor (BankConnectStage) -> Void) async throws -> BankConnectOutcome {
         guard let connector = connectors[provider] else {
             throw BankSourceError.provider(code: "PROVIDER_UNAVAILABLE", message: Self.unavailableMessage(provider))
         }
@@ -94,12 +107,14 @@ final class BankRefreshCoordinator: StandaloneRefreshing, BankConnectionManaging
         }
 
         let id: String
+        progress(.claiming)
         do {
             id = try await connector.connect(setupToken: token)
         } catch {
             throw Self.bankError(error)
         }
 
+        progress(.saving)
         do {
             try store.upsertConnection(id: id, provider: provider, displayName: Self.providerName(provider), at: now())
         } catch {
@@ -118,6 +133,7 @@ final class BankRefreshCoordinator: StandaloneRefreshing, BankConnectionManaging
             status: .active, lastSyncAt: nil, lastError: nil, accountCount: 0
         )
         // The one forced fetch (see the type comment).
+        progress(.fetching)
         let message = await sync(connection, manual: true, force: true)
         return BankConnectOutcome(connectionId: id, firstSyncMessage: message)
     }
@@ -156,6 +172,9 @@ final class BankRefreshCoordinator: StandaloneRefreshing, BankConnectionManaging
         do {
             snapshot = try await source.fetch(since: connection.lastSyncAt, force: force)
         } catch {
+            // Cancelled mid-request (a background refresh ran out of time) is
+            // not the bank's fault: record nothing, say nothing.
+            if Task.isCancelled || error is CancellationError { return nil }
             let bankError = Self.bankError(error)
             if case .rateLimited(let retryAfter) = bankError {
                 return manual ? rateLimitedMessage(connection, retryAfter: retryAfter) : nil

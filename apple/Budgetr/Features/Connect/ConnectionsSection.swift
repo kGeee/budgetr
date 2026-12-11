@@ -20,7 +20,7 @@ struct ConnectionsSection: View {
         // A refresh may have changed health and last-sync times.
         .onChange(of: companion.lastSyncAt) { _, _ in connect.reload() }
         .sheet(isPresented: $adding) {
-            NavigationStack { SimpleFINConnectView() }
+            NavigationStack { SimpleFINOnboardingView(entry: connect.hasConnections ? .addBank : .firstRun) }
                 .environmentObject(connect)
                 .environmentObject(companion)
                 .bSheet([.large])
@@ -72,7 +72,7 @@ struct ConnectionsSection: View {
             if let note = footer {
                 Text(note)
                     .font(F.body(11.5))
-                    .foregroundStyle(T.faint)
+                    .foregroundStyle(connect.loadError == nil ? T.faint : T.coral)
                     .padding(.horizontal, 4)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -82,8 +82,10 @@ struct ConnectionsSection: View {
     private var footer: String? {
         if let loadError = connect.loadError { return loadError }
         if !connect.isAvailable { return ConnectModel.unavailableMessage }
-        if connect.connections.isEmpty { return "Connect a bank to sync it straight to this iPhone." }
-        return "Banks refresh when you open budgetr, about once an hour at most."
+        if connect.connections.isEmpty {
+            return "No banks connected yet. Connect one through SimpleFIN Bridge to sync it straight to this iPhone."
+        }
+        return "Banks refresh when you open budgetr and in the background when iOS allows, at most once an hour per connection. SimpleFIN itself updates about once a day."
     }
 
     private var addRow: some View {
@@ -110,8 +112,9 @@ struct ConnectionsSection: View {
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: symbol)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(.footnote, weight: .semibold))
                     .foregroundStyle(T.jade)
+                    .accessibilityHidden(true)
                     .frame(width: 30, height: 30)
                     .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(T.jade.opacity(0.12)))
                 Text(title)
@@ -121,12 +124,14 @@ struct ConnectionsSection: View {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(T.faint)
+                    .accessibilityHidden(true)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
             .contentShape(Rectangle())
         }
         .buttonStyle(.pressScale)
+        .accessibilityLabel(title)
     }
 
     private var removalBinding: Binding<Bool> {
@@ -199,10 +204,12 @@ private struct ConnectionRow: View {
             Image(systemName: "building.columns")
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(T.brass)
+                .accessibilityHidden(true)
                 .frame(width: 30, height: 30)
                 .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(T.brass.opacity(0.12)))
             VStack(alignment: .leading, spacing: 2) {
                 Text(connection.displayName)
+                    .accessibilityAddTraits(.isHeader)
                     .font(F.medium(14.5))
                     .foregroundStyle(T.paper)
                     .lineLimit(1)
@@ -231,6 +238,8 @@ private struct ConnectionRow: View {
                 .foregroundStyle(T.faint)
                 .padding(.leading, 13)
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(healthy ? "Healthy" : "Needs attention: \(healthText)"). Last sync \(CompanionFormat.ago(connection.lastSyncAt)).")
     }
 
     private var actions: some View {
@@ -238,7 +247,9 @@ private struct ConnectionRow: View {
             chip(refreshing ? "Refreshing…" : "Refresh", symbol: "arrow.clockwise", tint: T.paper, action: onRefresh)
                 .disabled(refreshing)
                 .opacity(refreshing ? 0.6 : 1)
+                .accessibilityLabel(refreshing ? "Refreshing \(connection.displayName)" : "Refresh \(connection.displayName)")
             chip("Disconnect", symbol: "xmark", tint: T.coral, action: onDisconnect)
+                .accessibilityLabel("Disconnect \(connection.displayName)")
             Spacer()
         }
         .padding(.leading, 42)
@@ -247,7 +258,7 @@ private struct ConnectionRow: View {
     private func chip(_ title: String, symbol: String, tint: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 5) {
-                Image(systemName: symbol).font(.system(size: 10.5, weight: .semibold))
+                Image(systemName: symbol).font(.system(.caption2, weight: .semibold)).accessibilityHidden(true)
                 Text(title).font(F.semibold(12.5))
             }
             .foregroundStyle(tint)

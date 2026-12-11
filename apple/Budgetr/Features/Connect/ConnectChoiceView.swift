@@ -3,21 +3,25 @@ import SwiftUI
 /// The front door on a phone with no ledger, no pairing and no bank: connect a
 /// bank straight to this iPhone, or pair with budgetr on a Mac.
 ///
-/// SimpleFIN leads because it is one pasted token. Pairing is the existing
+/// SimpleFIN leads because it is one pasted token; it opens the guided
+/// `SimpleFINOnboardingView`, and a flow left half-way (the user went to
+/// SimpleFIN's site and the app was closed) reopens at the same step. Pairing is the existing
 /// `PairingView`, unchanged. Plaid, with the user's own developer keys, is the
 /// quieter third option.
 struct ConnectChoiceView: View {
+    @State private var resuming = false
+
     var body: some View {
         BScreen("Welcome", eyebrow: "Get started") {
             intro.rise(0)
 
             NavigationLink {
-                SimpleFINConnectView()
+                SimpleFINOnboardingView(entry: .firstRun)
             } label: {
                 ChoiceCard(
                     symbol: "building.columns",
                     title: "Connect your bank",
-                    detail: "Your accounts sync straight to this iPhone through SimpleFIN. No Mac needed.",
+                    detail: "Your accounts sync straight to this iPhone through SimpleFIN Bridge, a paid service. No Mac needed.",
                     tag: "Standalone"
                 )
             }
@@ -47,6 +51,13 @@ struct ConnectChoiceView: View {
             .buttonStyle(.plain)
             .simultaneousGesture(TapGesture().onEnded { Haptics.tap() })
             .rise(3)
+        }
+        .navigationDestination(isPresented: $resuming) {
+            SimpleFINOnboardingView(entry: .firstRun)
+        }
+        .onAppear {
+            // Past the intro means the user had started; put them back there.
+            if let saved = OnboardingProgress.load(.firstRun), saved.step > .intro { resuming = true }
         }
     }
 
