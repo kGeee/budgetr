@@ -2,7 +2,10 @@
 
 /**
  * First-run onboarding wizard. Walks a new user from zero to a connected,
- * synced ledger: welcome → get Plaid keys → enter keys → connect a bank → done.
+ * synced ledger. Two paths after the welcome:
+ *
+ *   SimpleFIN (easiest): choose → paste a setup token → done.
+ *   Plaid (own keys):    choose → get Plaid keys → enter keys → connect → done.
  *
  * The heavy lifting lives elsewhere — key persistence/verification in
  * lib/actions-onboarding.ts (via the shared <ApiKeysForm>), and the bank link in
@@ -18,6 +21,11 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ApiKeysForm } from "@/components/api-keys-form";
 import { PlaidLink } from "@/components/onboarding/plaid-link";
+import {
+  SIMPLEFIN_CREATE_URL,
+  SIMPLEFIN_HOME_URL,
+  SimplefinConnect,
+} from "@/components/onboarding/simplefin-connect";
 import { Stepper, Step, Walk, A } from "@/components/onboarding/onboarding-steps";
 import { GuidedSetupCallout, PlaidGuidedSetup } from "@/components/onboarding/plaid-guided-setup";
 import { usePlaidGuideBridge } from "@/lib/desktop-bridge";
@@ -30,16 +38,43 @@ type Initial = {
   connected: boolean;
 };
 
-const STEPS = ["Welcome", "Get keys", "Enter keys", "Connect", "Done"] as const;
+// Step ids, so the two paths can share the same screens without index math.
+type StepId = "welcome" | "choose" | "simplefin" | "keys" | "enter" | "connect" | "done";
+
+const PATHS = {
+  simplefin: [
+    ["welcome", "Welcome"],
+    ["choose", "Choose"],
+    ["simplefin", "Connect"],
+    ["done", "Done"],
+  ],
+  plaid: [
+    ["welcome", "Welcome"],
+    ["choose", "Choose"],
+    ["keys", "Get keys"],
+    ["enter", "Enter keys"],
+    ["connect", "Connect"],
+    ["done", "Done"],
+  ],
+} as const satisfies Record<string, readonly (readonly [StepId, string])[]>;
 
 export function OnboardingWizard({ initial }: { initial: Initial }) {
   const router = useRouter();
-  // Resume where it makes sense: connected → done; keys set → connect; else start.
-  const [step, setStep] = useState(initial.connected ? 4 : initial.hasPlaidKeys ? 3 : 0);
+  // Resume where it makes sense: connected → done; Plaid keys set → connect
+  // (they chose Plaid before); else start. SimpleFIN is the default path.
+  const [path, setPath] = useState<keyof typeof PATHS>(
+    initial.hasPlaidKeys && !initial.connected ? "plaid" : "simplefin",
+  );
+  const [current, setStep] = useState<StepId>(
+    initial.connected ? "done" : initial.hasPlaidKeys ? "connect" : "welcome",
+  );
   const [syncing, startSync] = useTransition();
   // Desktop app only: Plaid's dashboard in a pane inside budgetr, with a checklist.
   const guideBridge = usePlaidGuideBridge();
   const [guided, setGuided] = useState(false);
+  const steps: readonly (readonly [StepId, string])[] = PATHS[path];
+  const labels = steps.map(([, label]) => label);
+  const index = Math.max(0, steps.findIndex(([id]) => id === current));
 
   const finish = () =>
     startSync(async () => {
@@ -66,7 +101,8 @@ export function OnboardingWizard({ initial }: { initial: Initial }) {
         onClose={() => setGuided(false)}
         onSaved={() => {
           setGuided(false);
-          setStep(3);
+          setPath("plaid");
+          setStep("connect");
         }}
       />
     );
@@ -74,10 +110,10 @@ export function OnboardingWizard({ initial }: { initial: Initial }) {
 
   return (
     <div className="mx-auto max-w-xl space-y-6">
-      <Stepper steps={STEPS} step={step} />
+      <Stepper steps={labels} step={index} />
 
       <Card className="rise">
-        {step === 0 && (
+        {current === "welcome" && (
           <Step
             title="Welcome to budgetr"
             body={
@@ -87,11 +123,12 @@ export function OnboardingWizard({ initial }: { initial: Initial }) {
                   this machine. Nothing leaves your computer except the calls that fetch your data.
                 </p>
                 <p className="mt-3">
-                  To pull in your accounts, budgetr uses <b>Plaid</b>  (the bank-connection service).
-                  You&apos;ll bring your own free Plaid keys — this takes about 5 minutes.
+                  To pull in your accounts, budgetr connects through a bank-data service you set up
+                  yourself: <b>SimpleFIN</b> (paste one code) or <b>Plaid</b> (bring your own
+                  developer keys). Next you&apos;ll pick one.
                 </p>
                 <p className="mt-3 inline-flex items-center gap-2 text-[var(--jade)]">
-                  <ShieldCheck size={15} /> Your keys are encrypted and never leave this device.
+                  <ShieldCheck size={15} /> Your access is encrypted and never leaves this device.
                 </p>
                 <p className="mt-4 border-t border-line pt-4 text-sm text-[var(--muted)]">
                   No bank connection needed to start —{" "}
@@ -105,15 +142,82 @@ export function OnboardingWizard({ initial }: { initial: Initial }) {
                 </p>
               </>
             }
-            next={() => setStep(1)}
+            next={() => setStep("choose")}
           />
         )}
 
-        {step === 1 && (
+        {current === "choose" && (
+          <Step
+            title="How should budgetr reach your banks?"
+            back={() => setStep("welcome")}
+            body={
+              <div className="space-y-3">
+                <ChoiceCard
+                  title="SimpleFIN"
+                  badge="Easiest"
+                  selected={path === "simplefin"}
+                  onClick={() => {
+                    setPath("simplefin");
+                    setStep("simplefin");
+                  }}
+                >
+                  Connect your banks on SimpleFIN&apos;s site, then paste one setup token here.
+                  SimpleFIN is a paid service you subscribe to directly; budgetr doesn&apos;t sell it.
+                  Takes about 2 minutes.
+                </ChoiceCard>
+                <ChoiceCard
+                  title="Plaid"
+                  badge="Own keys"
+                  selected={path === "plaid"}
+                  onClick={() => {
+                    setPath("plaid");
+                    setStep("keys");
+                  }}
+                >
+                  Make a free Plaid developer account and paste its keys. Real banks need Plaid to
+                  approve production access first. Brings investment holdings and recurring bills.
+                  Takes about 5 minutes.
+                </ChoiceCard>
+              </div>
+            }
+          />
+        )}
+
+        {current === "simplefin" && (
+          <Step
+            title="Connect with SimpleFIN"
+            back={() => setStep("choose")}
+            body={
+              <>
+                <ol className="mb-5 space-y-4">
+                  <Walk n={1}>
+                    Sign up at <A href={SIMPLEFIN_HOME_URL}>SimpleFIN Bridge</A> and connect your
+                    banks and cards there.
+                  </Walk>
+                  <Walk n={2}>
+                    Open <A href={SIMPLEFIN_CREATE_URL}>New setup token</A> and copy the token it
+                    gives you.
+                  </Walk>
+                  <Walk n={3}>Paste it below. budgetr pulls the last 90 days right away.</Walk>
+                </ol>
+                <SimplefinConnect submitLabel="Connect & continue" onConnected={() => setStep("done")} />
+                <button
+                  type="button"
+                  onClick={() => router.push("/overview")}
+                  className="mt-5 block text-sm text-[var(--muted)] hover:text-[var(--paper)]"
+                >
+                  Skip for now — I&apos;ll connect from Settings
+                </button>
+              </>
+            }
+          />
+        )}
+
+        {current === "keys" && (
           <Step
             title="Get your Plaid keys"
-            back={() => setStep(0)}
-            next={() => setStep(2)}
+            back={() => setStep("choose")}
+            next={() => setStep("enter")}
             body={
               <>
                 {guideBridge && (
@@ -146,10 +250,10 @@ export function OnboardingWizard({ initial }: { initial: Initial }) {
           />
         )}
 
-        {step === 2 && (
+        {current === "enter" && (
           <Step
             title="Enter your keys"
-            back={() => setStep(1)}
+            back={() => setStep("keys")}
             body={
               <>
                 <p className="mb-5">
@@ -164,17 +268,17 @@ export function OnboardingWizard({ initial }: { initial: Initial }) {
                     clientIdHint: initial.clientIdHint,
                   }}
                   saveLabel="Save & continue"
-                  onSaved={() => setStep(3)}
+                  onSaved={() => setStep("connect")}
                 />
               </>
             }
           />
         )}
 
-        {step === 3 && (
+        {current === "connect" && (
           <Step
             title="Connect a bank"
-            back={() => setStep(2)}
+            back={() => setStep("enter")}
             body={
               <>
                 <p className="mb-5">
@@ -182,7 +286,7 @@ export function OnboardingWizard({ initial }: { initial: Initial }) {
                   institution and log in with <code className="mono">user_good</code> /{" "}
                   <code className="mono">pass_good</code>.
                 </p>
-                <PlaidLink onConnected={() => setStep(4)} />
+                <PlaidLink onConnected={() => setStep("done")} />
                 <button
                   type="button"
                   onClick={() => router.push("/overview")}
@@ -195,7 +299,7 @@ export function OnboardingWizard({ initial }: { initial: Initial }) {
           />
         )}
 
-        {step === 4 && (
+        {current === "done" && (
           <div className="text-center">
             <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl border border-[color-mix(in_srgb,var(--jade)_40%,transparent)] bg-[color-mix(in_srgb,var(--jade)_10%,transparent)] text-[var(--jade)]">
               <CheckCircle2 size={26} />
@@ -214,5 +318,39 @@ export function OnboardingWizard({ initial }: { initial: Initial }) {
         )}
       </Card>
     </div>
+  );
+}
+
+/** One of the two connection choices on the "choose" step. */
+function ChoiceCard({
+  title,
+  badge,
+  selected,
+  onClick,
+  children,
+}: {
+  title: string;
+  badge: string;
+  selected: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`block w-full rounded-xl border px-4 py-3 text-left transition-colors hover:border-[var(--brass-dim)] ${
+        selected ? "border-[var(--brass-dim)] bg-[var(--panel-2)]" : "border-line"
+      }`}
+    >
+      <span className="flex items-center gap-2 font-medium text-[var(--paper)]">
+        {title}
+        <span className="rounded-full border border-line px-2 py-0.5 text-[11px] font-normal text-[var(--muted)]">
+          {badge}
+        </span>
+        <ArrowRight size={14} className="ml-auto text-[var(--muted)]" />
+      </span>
+      <span className="mt-1 block text-[13px] text-[var(--muted)]">{children}</span>
+    </button>
   );
 }
