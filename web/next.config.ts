@@ -58,7 +58,7 @@ const nextConfig: NextConfig = {
       to("/investments/options/scanner", "/investments/options/wheel?tab=scan"),
       to("/investments/options/:ticker/fixed-strike", "/investments/options/chain?ticker=:ticker&mode=vol"),
       to(
-        "/investments/options/:ticker((?!chain$|wheel$)[^/]+)",
+        "/investments/options/:ticker((?!chain$|gamma$|wheel$)[^/]+)",
         "/investments/options/chain?ticker=:ticker",
       ),
     ];

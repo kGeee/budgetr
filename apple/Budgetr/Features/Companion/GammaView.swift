@@ -80,8 +80,8 @@ struct CompanionGammaView: View {
         BScreen("\(gamma.ticker) gamma", eyebrow: eyebrow) {
             header.rise(0)
             StatCells(cells: levels).rise(1)
-            if gamma.session.count > 1 { GammaSessionLine(points: gamma.session).rise(2) }
-            if !gamma.rows.isEmpty { GammaLadder(gamma: gamma).rise(3) }
+            if !gamma.rows.isEmpty { GammaLadder(gamma: gamma).rise(2) }
+            if gamma.session.count > 1 { GammaSessionLine(points: gamma.session).rise(3) }
             Text("Worked out on your Mac from Cboe's delayed chain, which runs about 15 minutes behind. Your own legs are not part of this.")
                 .font(F.body(12))
                 .foregroundStyle(T.muted)
@@ -191,8 +191,13 @@ private struct GammaSessionLine: View {
 
 // ── The strike ladder ────────────────────────────────────────────────
 
+/// Calls grow left and puts grow right from a centre strike column, every bar
+/// carrying its own figure, with spot drawn as a dashed line through the rows.
 private struct GammaLadder: View {
     let gamma: Summary.Gamma
+
+    private static let strikeWidth: CGFloat = 58
+    private static let rowHeight: CGFloat = 22
 
     var body: some View {
         // Highest strike on top, the way a price axis reads.
@@ -201,62 +206,172 @@ private struct GammaLadder: View {
         // The spot line sits above the first strike at or below spot.
         let spotBefore = rows.first(where: { $0.strike <= gamma.spot })?.strike
         VStack(spacing: 0) {
-            RuleLabel(leading: "\(rows.count) strikes around spot", trailing: "puts · calls · net")
-            ForEach(rows) { r in
-                if r.strike == spotBefore { spotLine }
-                row(r, peak: peak)
+            totals
+            VStack(spacing: 0) {
+                ForEach(rows) { r in
+                    if r.strike == spotBefore { spotLine }
+                    row(r, peak: peak)
+                }
+                if spotBefore == nil { spotLine }
             }
-            if spotBefore == nil { spotLine }
+            .background(alignment: .center) {
+                // The strike column reads as one band down the middle.
+                Rectangle().fill(T.panel).frame(width: Self.strikeWidth)
+            }
+            axis(peak: Int(peak))
         }
+    }
+
+    private var totals: some View {
+        HStack(alignment: .bottom, spacing: 0) {
+            total("Call gamma", gamma.call, T.jade, alignment: .trailing)
+            Text("STRIKE")
+                .font(F.mono(9.5))
+                .tracking(1.2)
+                .foregroundStyle(T.muted)
+                .frame(width: Self.strikeWidth)
+            total("Put gamma", gamma.put, T.coral, alignment: .leading)
+        }
+        .padding(.bottom, 8)
+    }
+
+    private func total(_ label: String, _ value: Int, _ color: Color, alignment: HorizontalAlignment) -> some View {
+        VStack(alignment: alignment, spacing: 1) {
+            HStack(spacing: 5) {
+                if alignment == .leading { Circle().fill(color).frame(width: 6, height: 6) }
+                Text(Gamma.compact(value)).font(F.monoSemibold(15)).foregroundStyle(T.paper)
+                if alignment == .trailing { Circle().fill(color).frame(width: 6, height: 6) }
+            }
+            Text(label.uppercased()).font(F.mono(9.5)).tracking(1.2).foregroundStyle(T.muted)
+        }
+        .frame(maxWidth: .infinity, alignment: alignment == .leading ? .leading : .trailing)
+        .padding(.horizontal, 6)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(label), \(Gamma.compact(value))")
     }
 
     private var spotLine: some View {
-        HStack(spacing: 8) {
-            Text("spot \(Gamma.price(gamma.spot))").font(F.mono(11)).foregroundStyle(T.brass)
-            Rectangle().fill(T.brass.opacity(0.7)).frame(height: 1)
+        HStack(spacing: 0) {
+            Line()
+                .stroke(T.brass, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                .frame(height: 1)
+            Text(Gamma.price(gamma.spot))
+                .font(F.monoSemibold(10.5))
+                .foregroundStyle(T.onBrass)
+                .padding(.horizontal, 5)
+                .padding(.vertical, 1.5)
+                .background(T.brass, in: RoundedRectangle(cornerRadius: 3, style: .continuous))
         }
-        .padding(.vertical, 4)
+        .frame(height: 3)
+        .zIndex(1)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("Spot, \(Gamma.price(gamma.spot))")
     }
 
-    private func tag(_ r: Summary.Gamma.Strike) -> (text: String, color: Color)? {
-        if r.strike == gamma.callWall { return ("call wall", T.jade) }
-        if r.strike == gamma.putWall { return ("put wall", T.coral) }
-        return nil
-    }
-
     private func row(_ r: Summary.Gamma.Strike, peak: Double) -> some View {
-        let tag = tag(r)
-        return RuledRow(minHeight: 34) {
-            HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(Gamma.price(r.strike)).font(F.mono(13)).foregroundStyle(tag?.color ?? T.paper)
-                    if let tag { Text(tag.text).font(F.mono(9.5)).foregroundStyle(tag.color) }
-                }
-                .frame(width: 62, alignment: .leading)
-                GeometryReader { geo in
-                    let half = geo.size.width / 2
-                    let put = half * CGFloat(Double(abs(r.put)) / peak)
-                    let call = half * CGFloat(Double(abs(r.call)) / peak)
-                    ZStack(alignment: .leading) {
-                        Rectangle().fill(T.line).frame(width: 1).offset(x: half)
-                        Rectangle().fill(T.coral).frame(width: put, height: 6).offset(x: half - put)
-                        Rectangle().fill(T.jade).frame(width: call, height: 6).offset(x: half + 1)
-                    }
-                    .frame(maxHeight: .infinity)
-                }
-                .frame(height: 18)
-                .accessibilityHidden(true)
-                Text(Gamma.signed(r.net))
-                    .font(F.mono(12))
-                    .foregroundStyle(GammaStyle.color(r.net))
-                    .frame(width: 70, alignment: .trailing)
-            }
-            .lineLimit(1)
+        let callWall = r.strike == gamma.callWall
+        let putWall = r.strike == gamma.putWall
+        let strikeColor: Color = callWall ? T.jade : putWall ? T.coral : T.paper.opacity(0.78)
+        return HStack(spacing: 0) {
+            GammaBar(value: r.call, peak: peak, color: T.jade, growsLeft: true, wall: callWall)
+            Text(Gamma.price(r.strike))
+                .font(callWall || putWall ? F.monoSemibold(12) : F.mono(12))
+                .foregroundStyle(strikeColor)
+                .frame(width: Self.strikeWidth)
+            GammaBar(value: r.put, peak: peak, color: T.coral, growsLeft: false, wall: putWall)
         }
+        .frame(height: Self.rowHeight)
+        .lineLimit(1)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
-            "\(Gamma.price(r.strike))\(tag.map { ", \($0.text)" } ?? ""): calls \(Gamma.compact(r.call)), puts \(Gamma.compact(r.put)), net \(Gamma.signed(r.net))"
+            "\(Gamma.price(r.strike))\(callWall ? ", call wall" : putWall ? ", put wall" : ""): calls \(Gamma.short(r.call)), puts \(Gamma.short(r.put))"
         )
+    }
+
+    /// The bars' scale: zero at the strike column, the largest figure at each edge.
+    private func axis(peak: Int) -> some View {
+        VStack(spacing: 4) {
+            Rule()
+            HStack(spacing: 0) {
+                Text(Gamma.short(peak))
+                Spacer(minLength: 0)
+                Text(Gamma.short(peak / 2))
+                Spacer(minLength: 0)
+                Text("0").frame(width: Self.strikeWidth)
+                Spacer(minLength: 0)
+                Text(Gamma.short(peak / 2))
+                Spacer(minLength: 0)
+                Text(Gamma.short(peak))
+            }
+            .font(F.mono(9.5))
+            .foregroundStyle(T.muted)
+        }
+        .padding(.top, 4)
+        .accessibilityHidden(true)
+    }
+}
+
+/// One side of a ladder row. The figure sits past the end of a short bar and
+/// inside a long one; a wall's bar is solid and outlined.
+private struct GammaBar: View {
+    let value: Int
+    let peak: Double
+    let color: Color
+    /// Calls grow from the strike column toward the leading edge.
+    let growsLeft: Bool
+    let wall: Bool
+
+    var body: some View {
+        GeometryReader { geo in
+            let bar = max(2, geo.size.width * CGFloat(Double(abs(value)) / peak))
+            let inside = bar > 62
+            HStack(spacing: 4) {
+                if growsLeft {
+                    Spacer(minLength: 0)
+                    if !inside { outsideLabel }
+                    shape(bar, inside: inside)
+                } else {
+                    shape(bar, inside: inside)
+                    if !inside { outsideLabel }
+                    Spacer(minLength: 0)
+                }
+            }
+            .frame(maxHeight: .infinity)
+        }
+        .padding(growsLeft ? .trailing : .leading, 3)
+    }
+
+    private var outsideLabel: some View {
+        Text(Summary.Gamma.short(value))
+            .font(F.mono(10.5))
+            .foregroundStyle(T.paper.opacity(0.72))
+            .fixedSize()
+    }
+
+    private func shape(_ width: CGFloat, inside: Bool) -> some View {
+        let r = RoundedRectangle(cornerRadius: 3, style: .continuous)
+        return r
+            .fill(color.opacity(wall ? 1 : 0.42))
+            .frame(width: width, height: 15)
+            .overlay(alignment: growsLeft ? .leading : .trailing) {
+                if inside {
+                    Text(Summary.Gamma.short(value))
+                        .font(F.monoSemibold(10.5))
+                        .foregroundStyle(wall ? T.ink : T.paper)
+                        .fixedSize()
+                        .padding(.horizontal, 5)
+                }
+            }
+            .overlay { if wall { r.strokeBorder(T.paper, lineWidth: 1) } }
+    }
+}
+
+/// A horizontal hairline that can take a dash.
+private struct Line: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: rect.minX, y: rect.midY))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+        return p
     }
 }

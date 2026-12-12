@@ -171,6 +171,20 @@ struct Summary: Codable, Equatable {
             return "$" + String(Int(v))
         }
 
+        /// The ladder's tighter form: "$238M", "$7M", "$1.1B", "$1.74B".
+        static func short(_ dollars: Int) -> String {
+            let v = Double(abs(dollars))
+            if v >= 1e9 {
+                var body = String(format: "%.2f", v / 1e9)
+                while body.hasSuffix("0") { body.removeLast() }
+                if body.hasSuffix(".") { body.removeLast() }
+                return "$" + body + "B"
+            }
+            if v >= 1e6 { return "$" + String(Int((v / 1e6).rounded())) + "M" }
+            if v >= 1e3 { return "$" + String(Int((v / 1e3).rounded())) + "K" }
+            return "$" + String(Int(v))
+        }
+
         static func signed(_ dollars: Int) -> String {
             (dollars > 0 ? "+" : dollars < 0 ? "−" : "") + compact(dollars)
         }

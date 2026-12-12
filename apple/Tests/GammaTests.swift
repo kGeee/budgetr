@@ -52,6 +52,15 @@ final class GammaTests: XCTestCase {
         XCTAssertEqual(Summary.Gamma.signed(824_000_000), "+$824M")
     }
 
+    func testLadderFiguresAreShort() {
+        XCTAssertEqual(Summary.Gamma.short(238_000_000), "$238M")
+        XCTAssertEqual(Summary.Gamma.short(-7_400_000), "$7M")
+        XCTAssertEqual(Summary.Gamma.short(1_100_000_000), "$1.1B")
+        XCTAssertEqual(Summary.Gamma.short(-1_740_000_000), "$1.74B")
+        XCTAssertEqual(Summary.Gamma.short(2_000_000_000), "$2B")
+        XCTAssertEqual(Summary.Gamma.short(52_400), "$52K")
+    }
+
     func testPricesDropCentsOnlyOnWholeStrikes() {
         XCTAssertEqual(Summary.Gamma.price(685_037), "6,850.37")
         XCTAssertEqual(Summary.Gamma.price(690_000), "6,900")
