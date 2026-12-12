@@ -83,7 +83,10 @@ final class CompanionStore: ObservableObject {
     enum Phase: Equatable { case unpaired, paired, updateRequired }
 
     @Published private(set) var phase: Phase = .unpaired
-    @Published private(set) var summary: Summary?
+    /// Every change is handed to the widgets, so they never lag the screens.
+    @Published private(set) var summary: Summary? {
+        didSet { if summary != oldValue { WidgetPublisher.publish(summary) } }
+    }
     @Published private(set) var lastSyncAt: Date?
     /// Human sentence when the last refresh didn't land; nil when healthy.
     @Published private(set) var syncError: String?
@@ -142,6 +145,8 @@ final class CompanionStore: ObservableObject {
             phase = .paired
             summary = CompanionDemo.make()
             lastSyncAt = Date().addingTimeInterval(-180)
+            // Observers don't fire from an initialiser's own assignments.
+            WidgetPublisher.publish(summary)
             return
         }
         #endif

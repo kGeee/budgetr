@@ -7,6 +7,16 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- **Home Screen and Lock Screen widgets in the native iPhone app.** The seven
+  widgets from the archived Expo companion (net worth, budget pace, top
+  categories, category mix, this week, the month at a glance, budget left) now
+  ship as a widget extension of the native app, fed from the same summary the
+  screens draw. The pace widget plots the whole month against the whole budget,
+  like the Budgets tab, and shows days left. A device or TestFlight build needs
+  the App Group registered first: see `docs/ios-widgets-signing-guide.html`.
+
 ### Changed
 
 - **Bills like rent no longer distort the spending pace.** A budget whose spend

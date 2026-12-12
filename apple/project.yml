@@ -35,6 +35,10 @@ targets:
     supportedDestinations: [iOS, macOS]
     sources:
       - path: Budgetr
+    # The widgets ship inside the iPhone app only.
+    dependencies:
+      - target: BudgetrWidgets
+        destinationFilters: [iOS]
     # Keys Xcode's generated Info.plist has no build setting for. Merged with
     # the generated one (GENERATE_INFOPLIST_FILE stays on).
     #  - ITSAppUsesNonExemptEncryption: false. The crypto on the device is
@@ -75,10 +79,11 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: dev.budgetr.ios
         PRODUCT_NAME: Budgetr
         GENERATE_INFOPLIST_FILE: YES
-        # The sandbox entitlements are macOS-only. An iOS build carrying them
-        # fails App Store validation, so iOS signs with none (it needs none
-        # until CloudKit is switched back on).
+        # The sandbox entitlements are macOS-only; an iOS build carrying them
+        # fails App Store validation. iOS carries only the App Group it shares
+        # with its widgets (group.dev.budgetr.ios).
         "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": Budgetr/Support/Budgetr.entitlements
+        "CODE_SIGN_ENTITLEMENTS[sdk=iphone*]": Budgetr/Support/Budgetr-iOS.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         INFOPLIST_KEY_CFBundleDisplayName: Budgetr
@@ -98,6 +103,28 @@ targets:
         INFOPLIST_KEY_UIFileSharingEnabled: YES
         INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: YES
         # INFOPLIST_KEY_UIBackgroundModes: "remote-notification"  # restore when CloudKit re-enabled
+
+  # Home Screen and Lock Screen widgets. They only read the payload the app
+  # leaves in the shared App Group (Budgetr/Widgets) — no network, no keys.
+  BudgetrWidgets:
+    type: app-extension
+    supportedDestinations: [iOS]
+    sources:
+      - path: BudgetrWidgets
+      - path: Budgetr/Widgets/WidgetPayload.swift
+    info:
+      path: BudgetrWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Budgetr
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.budgetr.ios.widgets
+        CODE_SIGN_ENTITLEMENTS: BudgetrWidgets/BudgetrWidgets.entitlements
+        SKIP_INSTALL: YES
 
   BudgetrTests:
     type: bundle.unit-test
@@ -127,6 +154,9 @@ targets:
       - path: Budgetr/Sync/Outbox.swift
       - path: Budgetr/Sync/Receipt.swift
       - path: Budgetr/Domain/CategorySpend.swift
+      # What the widgets are fed — has to agree with the screens.
+      - path: Budgetr/Widgets/WidgetPayload.swift
+      - path: Budgetr/Widgets/WidgetPayloadBuilder.swift
       # Standalone iPhone (bank sync → Core Data ledger → on-device Summary).
       # Everything under Budgetr/Bank compiles into the tests, so it must stay
       # free of SwiftUI/UIKit: Foundation, CoreData, Security, CryptoKit only.

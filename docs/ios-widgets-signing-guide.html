@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>budgetr · signing the iPhone widgets</title>
+<style>
+body{font:16px/1.55 -apple-system,system-ui,sans-serif;background:#080b0a;color:#ece7dc;max-width:720px;margin:0 auto;padding:40px 22px}
+h1{font:600 30px Georgia,serif;margin:0 0 6px}h2{font:600 20px Georgia,serif;margin:34px 0 10px;border-top:1px solid #2b3531;padding-top:22px}
+p.lead{color:#9aa39d}code{background:#131a18;border:1px solid #2b3531;border-radius:5px;padding:1px 6px;font:13px ui-monospace,monospace;color:#c9b27c}
+li{margin:8px 0}label{display:block;padding:9px 0;border-bottom:1px solid #1c2421;cursor:pointer}input{margin-right:10px;accent-color:#6fe0a6}
+table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:7px 10px 7px 0;border-bottom:1px solid #1c2421;vertical-align:top}th{color:#9aa39d;font-weight:500}
+.note{background:#131a18;border:1px solid #2b3531;border-radius:10px;padding:12px 16px;color:#b9c0ba}
+</style></head><body>
+<h1>Signing the iPhone widgets</h1>
+<p class="lead">The widgets are a second bundle inside the iPhone app. They read what the app leaves in a shared container (an App Group). Apple has to know about that group and the widget bundle before a device or TestFlight build can be signed. The simulator needs none of this.</p>
+
+<h2>The names</h2>
+<table>
+<tr><th>What</th><th>Value</th></tr>
+<tr><td>Team</td><td><code>7CK43PG7GZ</code></td></tr>
+<tr><td>App bundle id</td><td><code>dev.budgetr.ios</code> (exists)</td></tr>
+<tr><td>Widget bundle id</td><td><code>dev.budgetr.ios.widgets</code> (new)</td></tr>
+<tr><td>App Group</td><td><code>group.dev.budgetr.ios</code> (new)</td></tr>
+</table>
+
+<h2>Easiest: let Xcode do it</h2>
+<ol>
+<li>In <code>apple/</code>, run <code>xcodegen generate</code> and open <code>Budgetr.xcodeproj</code>.</li>
+<li>Select the <b>Budgetr</b> target → <b>Signing &amp; Capabilities</b>. With "Automatically manage signing" on, Xcode registers the App Group and updates the profile. If it shows a red error, press <b>Try Again</b> or <b>Register</b>.</li>
+<li>Do the same for the <b>BudgetrWidgets</b> target. Xcode creates the <code>dev.budgetr.ios.widgets</code> identifier.</li>
+<li>Run on your iPhone, or <b>Product → Archive</b> and upload through the Organizer as before.</li>
+</ol>
+
+<h2>If Xcode will not register them</h2>
+<ol>
+<li>Go to developer.apple.com → Account → <b>Certificates, Identifiers &amp; Profiles → Identifiers</b>.</li>
+<li>Press <b>+</b>, choose <b>App Groups</b>, and register <code>group.dev.budgetr.ios</code>.</li>
+<li>Open the identifier <code>dev.budgetr.ios</code>, tick <b>App Groups</b>, press <b>Configure</b>, select the group, save.</li>
+<li>Press <b>+</b>, choose <b>App IDs → App</b>, register <code>dev.budgetr.ios.widgets</code> with <b>App Groups</b> ticked and the same group selected.</li>
+<li>Back in Xcode, press <b>Try Again</b> on both targets.</li>
+</ol>
+
+<h2>Checklist</h2>
+<label><input type="checkbox">App Group <code>group.dev.budgetr.ios</code> registered</label>
+<label><input type="checkbox">App Groups enabled on <code>dev.budgetr.ios</code></label>
+<label><input type="checkbox"><code>dev.budgetr.ios.widgets</code> registered with the group</label>
+<label><input type="checkbox">Both targets show no signing errors in Xcode</label>
+<label><input type="checkbox">App installed on the iPhone and opened once (this feeds the widgets)</label>
+<label><input type="checkbox">Long-press the Home Screen → Edit → Add Widget → search "Budgetr"</label>
+<label><input type="checkbox">Widget shows your numbers, not "Open the app to sync"</label>
+
+<h2>If a widget says "Open the app to sync"</h2>
+<p class="note">The app could not write to the shared container. That almost always means the App Group is missing from one of the two provisioning profiles. Recheck the first three checklist items, then delete the app from the phone and install again.</p>
+</body></html>
