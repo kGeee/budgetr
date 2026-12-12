@@ -7,6 +7,17 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Bills like rent no longer distort the spending pace.** A budget whose spend
+  keeps landing in one charge is now treated as a fixed cost automatically: it
+  is read as paid or not, and left out of the even-pace line on Budgets, Home
+  and the phone. Before, this needed a switch in the budget editor, so the
+  month looked under pace until rent went out and over it afterwards. The
+  switch is still there and now reads "on · detected"; turning it off sticks.
+- The Expo companion app moved to `archive/expo-companion/`. The native app in
+  `apple/` is the only phone app from here on.
+
 ## [0.18.0] — 2026-12-11
 
 More ways to get your money in, a way to ask about it, and dealer gamma for

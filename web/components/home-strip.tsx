@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Figure } from "@/components/ui/statement";
 import { longDate } from "@/components/transactions/ledger-bits";
-import { paceState, type MonthPace, type PortfolioTotals } from "@/lib/home-layout";
+import { expectedShare, paceState, type MonthPace, type PortfolioTotals } from "@/lib/home-layout";
 import type { BudgetSummary, RecurringRow } from "@/lib/queries";
 import { streamLabel } from "@/lib/recurring";
 import { cn, formatCurrency } from "@/lib/utils";
@@ -23,7 +23,9 @@ export function ThisMonthStrip({
   /** The soonest predicted outflow, if one is on the horizon. */
   nextBill: RecurringRow | null;
 }) {
-  const state = paceState(budget.totalBudget, budget.totalSpent, pace.elapsed);
+  // Against where the month should be by now, with fixed bills counted when
+  // they are paid rather than spread across the calendar.
+  const state = paceState(budget.totalBudget, budget.totalSpent, expectedShare(budget, pace.elapsed));
   const over = budget.left < 0;
   const days =
     pace.daysLeft > 0

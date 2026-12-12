@@ -18,14 +18,21 @@ export function PaceChart({
   series,
   budget,
   label,
+  flat = false,
 }: {
   series: PaceSeries;
   /** The limit the pace line climbs to; 0 draws spend alone. */
   budget: number;
   /** What is being charted, for the accessible description. */
   label: string;
+  /**
+   * A fixed bill: the dashed line is the budget itself, level across the month,
+   * and the spend line only turns coral once it is over it.
+   */
+  flat?: boolean;
 }) {
-  const { data, lastActualDay, daysInMonth, current, spentToDate, paceToDate, aheadOfPace } = series;
+  const { data, lastActualDay, daysInMonth, current, spentToDate, paceToDate } = series;
+  const aheadOfPace = flat ? spentToDate - budget > 0.005 : series.aheadOfPace;
   const max = Math.max(budget, spentToDate, 1);
   const x = (day: number) => (daysInMonth > 1 ? ((day - 1) / (daysInMonth - 1)) * W : 0);
   const y = (v: number) => BASE - (v / max) * (BASE - TOP);
@@ -49,7 +56,9 @@ export function PaceChart({
         <svg
           role="img"
           aria-label={
-            budget > 0
+            flat && budget > 0
+              ? `${label}: ${formatCurrency(spentToDate)} of ${formatCurrency(budget)} by day ${lastActualDay}`
+              : budget > 0
               ? `${label} reached ${formatCurrency(spentToDate)} by day ${lastActualDay}, against an even pace of ${formatCurrency(paceToDate)}`
               : `${label} reached ${formatCurrency(spentToDate)} by day ${lastActualDay}`
           }
@@ -68,7 +77,7 @@ export function PaceChart({
           )}
           {budget > 0 && (
             <path
-              d={`M0 ${y(budget / daysInMonth).toFixed(1)} L${W} ${y(budget).toFixed(1)}`}
+              d={`M0 ${y(flat ? budget : budget / daysInMonth).toFixed(1)} L${W} ${y(budget).toFixed(1)}`}
               fill="none"
               stroke="var(--muted)"
               strokeWidth={1.5}

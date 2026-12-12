@@ -152,6 +152,11 @@ export const budgets = sqliteTable("budgets", {
   // than burning evenly, so the Budgets page reads it as paid/unpaid and leaves
   // it out of the spending pace. Off by default — nothing changes until flagged.
   fixed: integer("fixed", { mode: "boolean" }).notNull().default(false),
+  // Whether budgetr may decide `fixed` on its own. On (the default), a budget
+  // whose spend keeps landing in one big charge is treated as fixed without
+  // being flagged. Turning the fixed switch off by hand clears this, so a
+  // detected bill the user disagrees with stays flexible.
+  fixedAuto: integer("fixed_auto", { mode: "boolean" }).notNull().default(true),
 });
 
 /**

@@ -119,6 +119,29 @@ export function budgetVerdict({
   };
 }
 
+// ── Fixed-bill detection ─────────────────────────────────────────────────────
+
+/**
+ * Whether a budget's history reads as one bill rather than everyday spending.
+ *
+ * A month counts when a single charge was about the size of the budget (75% to
+ * 150% of it) and was most of what the category spent (75% or more). Two such
+ * months out of the three passed in — the complete months before the one on
+ * screen — make the budget fixed. The upper bound keeps out a category with a
+ * small limit and the odd big purchase (a $50 medical budget and a $900 bill).
+ */
+export function looksFixed(
+  budget: number,
+  months: { largest: number; total: number }[],
+): boolean {
+  if (!(budget > 0)) return false;
+  const billed = months.filter(
+    (m) =>
+      m.largest >= budget * 0.75 && m.largest <= budget * 1.5 && m.largest >= m.total * 0.75,
+  );
+  return billed.length >= 2;
+}
+
 // ── Per-row status ───────────────────────────────────────────────────────────
 
 export type BudgetStatus = { label: string; tone: "jade" | "brass" | "coral" | "muted" };

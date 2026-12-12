@@ -4,6 +4,7 @@ import {
   WIDGET_SLOT,
   layoutBands,
   monthPace,
+  expectedShare,
   paceState,
   portfolioTotals,
   presentOrder,
@@ -103,6 +104,27 @@ describe("paceState", () => {
   it("reads under and on pace", () => {
     expect(paceState(100, 20, 0.5)).toBe("under-pace");
     expect(paceState(100, 51, 0.5)).toBe("on-pace");
+  });
+});
+
+describe("expectedShare", () => {
+  it("is the calendar when nothing is fixed", () => {
+    expect(expectedShare({ totalBudget: 1000 }, 0.4)).toBe(0.4);
+    expect(expectedShare({ totalBudget: 1000, fixedBudget: 0, fixedSpent: 0 }, 0.4)).toBe(0.4);
+  });
+
+  it("counts a fixed bill when it is paid, not a day at a time", () => {
+    const budget = { totalBudget: 4300, fixedBudget: 1900 };
+    // Before rent: only the flexible part is expected to have moved.
+    expect(expectedShare({ ...budget, fixedSpent: 0 }, 0.1)).toBeCloseTo(240 / 4300);
+    // After rent: the whole bill is expected, so paying it changes no verdict.
+    expect(expectedShare({ ...budget, fixedSpent: 1900 }, 0.1)).toBeCloseTo(2140 / 4300);
+    expect(paceState(4300, 1900 + 240, expectedShare({ ...budget, fixedSpent: 1900 }, 0.1))).toBe("on-pace");
+    expect(paceState(4300, 240, expectedShare({ ...budget, fixedSpent: 0 }, 0.1))).toBe("on-pace");
+  });
+
+  it("does not expect more than the bill's budget", () => {
+    expect(expectedShare({ totalBudget: 4300, fixedBudget: 1900, fixedSpent: 2500 }, 0)).toBeCloseTo(1900 / 4300);
   });
 });
 

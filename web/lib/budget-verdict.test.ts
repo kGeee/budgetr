@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { budgetStatus, budgetVerdict, paceSeries } from "./budget-verdict";
+import { budgetStatus, budgetVerdict, looksFixed, paceSeries } from "./budget-verdict";
 
 const base = { month: "2026-07", totalBudget: 3100 };
 
@@ -199,5 +199,37 @@ describe("paceSeries", () => {
     expect(s.current).toBe(false);
     expect(s.lastActualDay).toBe(31);
     expect(s.data[30].spent).toBe(3574);
+  });
+});
+
+describe("looksFixed", () => {
+  const one = (amount: number) => ({ largest: amount, total: amount });
+
+  it("reads rent as fixed: one charge about the size of the budget, most months", () => {
+    // A double payment one month does not undo the other two.
+    expect(looksFixed(1900, [one(3500), one(2040), one(1920)])).toBe(true);
+    // Rent plus a small utility bill is still one bill.
+    expect(looksFixed(1900, [{ largest: 1700, total: 1880 }, { largest: 1700, total: 1905 }])).toBe(true);
+  });
+
+  it("leaves everyday spending flexible", () => {
+    expect(
+      looksFixed(1000, [
+        { largest: 372, total: 2800 },
+        { largest: 175, total: 1111 },
+        { largest: 240, total: 1812 },
+      ]),
+    ).toBe(false);
+  });
+
+  it("is not fooled by a small budget with the odd big purchase", () => {
+    expect(looksFixed(50, [one(969), { largest: 175, total: 204 }, one(20)])).toBe(false);
+    expect(looksFixed(100, [one(438), one(75)])).toBe(false);
+  });
+
+  it("needs two months of history, and a budget", () => {
+    expect(looksFixed(1900, [one(1900)])).toBe(false);
+    expect(looksFixed(1900, [])).toBe(false);
+    expect(looksFixed(0, [one(10), one(10)])).toBe(false);
   });
 });

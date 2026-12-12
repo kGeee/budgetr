@@ -24,7 +24,11 @@ struct BudgetsView: View {
         let spent: Double
         let limit: Double
         let pacing: BudgetPacing
-        var state: BudgetState { BudgetState.of(spent: spent, limit: limit, pacing: pacing) }
+        /// One bill (rent): read as paid or not, with no pace to keep.
+        var fixed = false
+        var state: BudgetState {
+            fixed ? (spent > limit ? .over : .ok) : BudgetState.of(spent: spent, limit: limit, pacing: pacing)
+        }
     }
 
     private struct Model {
@@ -34,6 +38,13 @@ struct BudgetsView: View {
         var totalSpent = 0.0
         var dayOfMonth = 1
         var daysInMonth = 30
+        /// What the fixed bills are budgeted at and have taken so far.
+        var fixedLimit = 0.0
+        var fixedSpent = 0.0
+        /// Month-end spend if flexible spending keeps its rate and every fixed
+        /// bill goes out in full.
+        var projected = 0.0
+        /// Flexible budgets only — fixed bills are left out of the pace.
         var pacing = BudgetPacing(totalBudget: 0, spentToDate: 0, dayOfMonth: 1, daysInMonth: 30)
     }
 
@@ -58,6 +69,17 @@ struct BudgetsView: View {
             uniquingKeysWith: { a, _ in a }
         )
 
+        // Budgets that keep landing in one charge are fixed bills, worked out
+        // from the last three complete months the same way the desktop does.
+        let fixedIds = FixedBills.detect(
+            limits: limits,
+            charges: transactions.compactMap { t in
+                guard t.amount > 0, idx.countsTowardSpend(t), let id = idx.resolvedId(for: t) else { return nil }
+                return FixedBills.Charge(categoryId: id, date: t.date ?? "", amount: t.amount)
+            },
+            month: month
+        )
+
         var m = Model()
         m.dayOfMonth = dom
         m.daysInMonth = dim
@@ -65,7 +87,8 @@ struct BudgetsView: View {
             let s = spent[id] ?? 0
             m.budgeted.append(Line(
                 id: id, name: idx.name(forId: id), icon: styles.icon(id), spent: s, limit: limit,
-                pacing: BudgetPacing(totalBudget: limit, spentToDate: s, dayOfMonth: dom, daysInMonth: dim)
+                pacing: BudgetPacing(totalBudget: limit, spentToDate: s, dayOfMonth: dom, daysInMonth: dim),
+                fixed: fixedIds.contains(id)
             ))
         }
         for (id, s) in spent where (limits[id] ?? 0) <= 0 {
@@ -80,7 +103,18 @@ struct BudgetsView: View {
         m.unbudgeted.sort { $0.spent > $1.spent }
         m.totalLimit = m.budgeted.reduce(0) { $0 + $1.limit }
         m.totalSpent = m.budgeted.reduce(0) { $0 + $1.spent }
-        m.pacing = BudgetPacing(totalBudget: m.totalLimit, spentToDate: m.totalSpent, dayOfMonth: dom, daysInMonth: dim)
+        let fixedLines = m.budgeted.filter(\.fixed)
+        m.fixedLimit = fixedLines.reduce(0) { $0 + $1.limit }
+        m.fixedSpent = fixedLines.reduce(0) { $0 + $1.spent }
+        // With nothing but fixed bills there is no flexible spending to pace,
+        // so fall back to the whole month.
+        let flexibleOnly = m.fixedLimit > 0 && m.totalLimit - m.fixedLimit > 0.005
+        m.pacing = flexibleOnly
+            ? BudgetPacing(totalBudget: m.totalLimit - m.fixedLimit, spentToDate: m.totalSpent - m.fixedSpent, dayOfMonth: dom, daysInMonth: dim)
+            : BudgetPacing(totalBudget: m.totalLimit, spentToDate: m.totalSpent, dayOfMonth: dom, daysInMonth: dim)
+        m.projected = flexibleOnly
+            ? m.pacing.projectedMonthEnd + max(m.fixedSpent, m.fixedLimit)
+            : m.pacing.projectedMonthEnd
         return m
     }
 
@@ -129,8 +163,8 @@ struct BudgetsView: View {
                 )
                 StatTile(
                     label: "Projected",
-                    value: m.pacing.projectedMonthEnd.moneyCompact(),
-                    tint: m.pacing.projectedMonthEnd > m.totalLimit ? T.coral : T.jade,
+                    value: m.projected.moneyCompact(),
+                    tint: m.projected > m.totalLimit ? T.coral : T.jade,
                     note: m.pacing.isAheadOfPace ? "ahead of pace" : "under pace"
                 )
                 StatTile(
@@ -186,6 +220,11 @@ struct BudgetsView: View {
             return "\((line.spent - line.limit).money()) over"
         }
         let left = (line.limit - line.spent).money()
+        if line.fixed {
+            // A bill has no pace: it has gone out, partly gone out, or not yet.
+            if line.spent <= 0.005 { return "Fixed bill · not yet paid" }
+            return line.spent >= line.limit * 0.8 ? "Fixed bill · paid" : "Fixed bill · part paid, \(left) to go"
+        }
         if line.pacing.isAheadOfPace {
             return "\(left) left · on pace for \(line.pacing.projectedMonthEnd.moneyWhole())"
         }

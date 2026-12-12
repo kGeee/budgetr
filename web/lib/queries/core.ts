@@ -33,6 +33,7 @@ import type { SavingsContribution, Dashboard, DashboardWidget } from "@/db/schem
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { cleanTransactionName } from "@/lib/utils";
 import { OVERVIEW_DEFAULT_WIDGETS, monthPace, type MonthPace } from "@/lib/home-layout";
+import { looksFixed } from "@/lib/budget-verdict";
 import {
   computeRealizedLots,
   summarize,
@@ -450,11 +451,46 @@ export function getBudgetsWithSpend(): BudgetRow[] {
     });
 }
 
+/**
+ * Budgets that behave like a fixed bill without having been flagged: for each
+ * budget still on automatic (`fixed_auto`), the largest single charge and the
+ * total for each of the three complete months before `month`, judged by
+ * {@link looksFixed}. Only finished months count, so a budget never changes
+ * sides part-way through the month on screen.
+ */
+function detectFixedBudgets(month: string): Set<string> {
+  const rows = db.all<{ categoryId: string; budget: number; largest: number; total: number }>(
+    sql`WITH ${spendRowsCte}
+        SELECT sr.category_id AS categoryId, b.amount AS budget,
+               MAX(sr.amount) AS largest, SUM(sr.amount) AS total
+        FROM spend_rows sr
+        JOIN budgets b ON b.category_id = sr.category_id
+        WHERE ${settledOnly("sr")} AND sr.amount > 0
+          AND b.fixed = 0 AND b.fixed_auto = 1
+          AND sr.date >= date(${month + "-01"}, '-3 months')
+          AND sr.date < ${month + "-01"}
+        GROUP BY sr.category_id, substr(sr.date, 1, 7)`,
+  );
+  const byCategory = new Map<string, { budget: number; months: { largest: number; total: number }[] }>();
+  for (const r of rows) {
+    const entry = byCategory.get(r.categoryId) ?? { budget: Number(r.budget), months: [] };
+    entry.months.push({ largest: Number(r.largest), total: Number(r.total) });
+    byCategory.set(r.categoryId, entry);
+  }
+  const out = new Set<string>();
+  for (const [id, { budget, months }] of byCategory) {
+    if (looksFixed(budget, months)) out.add(id);
+  }
+  return out;
+}
+
 /** A BudgetRow plus its envelope/rollover state for the budget month. */
 export type EnvelopeBudgetRow = BudgetRow & {
   rollover: boolean;
   /** A fixed cost — judged as paid/unpaid and left out of the spending pace. */
   fixed: boolean;
+  /** `fixed` was worked out from how the category's spend lands, not flagged by hand. */
+  fixedDetected: boolean;
   carryIn: number; // balance carried into this month (+ unused, − overspent)
   available: number; // budget + carryIn − spent — what's actually spendable
   carryOut: number; // projected balance rolling into next month (= available)
@@ -474,6 +510,7 @@ export type EnvelopeBudgetRow = BudgetRow & {
  */
 export function getEnvelopeBudgets(): EnvelopeBudgetRow[] {
   const month = getBudgetMonth();
+  const detected = detectFixedBudgets(month);
   return db
     .all<{
       categoryId: string;
@@ -509,6 +546,7 @@ export function getEnvelopeBudgets(): EnvelopeBudgetRow[] {
       const budget = r.budget == null ? null : Number(r.budget);
       const spent = Number(r.spent);
       const rollover = Boolean(r.rollover);
+      const fixedDetected = budget != null && !r.fixed && detected.has(r.categoryId);
       const carryIn = rollover ? Number(r.carryIn) : 0;
       // available/carryOut only meaningful once a budget exists; keep them at 0
       // for unbudgeted rows so the UI shows "No budget" as before.
@@ -521,7 +559,8 @@ export function getEnvelopeBudgets(): EnvelopeBudgetRow[] {
         spent,
         remaining: budget == null ? null : budget - spent,
         rollover,
-        fixed: budget != null && Boolean(r.fixed),
+        fixed: (budget != null && Boolean(r.fixed)) || fixedDetected,
+        fixedDetected,
         carryIn,
         available,
         carryOut: available,
@@ -576,6 +615,10 @@ export type BudgetSummary = {
   totalSpent: number;
   left: number;
   month: string;
+  /** The part of `totalBudget` in fixed costs (rent, a loan payment). */
+  fixedBudget: number;
+  /** The part of `totalSpent` those fixed costs have taken so far. */
+  fixedSpent: number;
 };
 
 /**
@@ -605,7 +648,17 @@ export function getMonthlyBudgetSummary(): BudgetSummary {
             AND substr(sr.date, 1, 7) = ${month}`,
     )?.v ?? 0,
   );
-  return { totalBudget, totalSpent, left: totalBudget - totalSpent, month };
+  // Fixed costs land in one charge, so anything judging pace needs them apart
+  // from the spending that does burn through the month.
+  const fixed = getEnvelopeBudgets().filter((r) => r.fixed && r.budget != null && r.budget > 0);
+  return {
+    totalBudget,
+    totalSpent,
+    left: totalBudget - totalSpent,
+    month,
+    fixedBudget: fixed.reduce((s, r) => s + (r.budget ?? 0), 0),
+    fixedSpent: fixed.reduce((s, r) => s + r.spent, 0),
+  };
 }
 
 /**
@@ -2570,7 +2623,12 @@ export type WidgetData =
   | { type: "spend-by-category"; series: CategorySpend[] }
   | { type: "top-vendors"; merchants: TopMerchant[] }
   | { type: "daily-spend"; series: { date: string; spent: number }[]; start: string; end: string }
-  | { type: "budget-summary"; summary: BudgetSummary; rows: BudgetRow[]; pace: MonthPace }
+  | {
+      type: "budget-summary";
+      summary: BudgetSummary;
+      rows: (BudgetRow & { fixed: boolean })[];
+      pace: MonthPace;
+    }
   | {
       type: "net-worth-summary";
       nw: NetWorth;
@@ -2642,10 +2700,17 @@ export function getWidgetData(
       // The totals, each budgeted category so the widget can list them, and
       // where today falls in the budget month, for the tick on each bar.
       const summary = getMonthlyBudgetSummary();
+      const fixedIds = new Set(
+        getEnvelopeBudgets()
+          .filter((r) => r.fixed)
+          .map((r) => r.categoryId),
+      );
       return {
         type: "budget-summary",
         summary,
-        rows: getBudgetsWithSpend().filter((r) => r.budget != null),
+        rows: getBudgetsWithSpend()
+          .filter((r) => r.budget != null)
+          .map((r) => ({ ...r, fixed: fixedIds.has(r.categoryId) })),
         pace: monthPace(summary.month, new Date()),
       };
     }
