@@ -26,6 +26,7 @@
     "db:reset-items": "tsx --env-file-if-exists=.env.local scripts/reset-items.ts",
     "db:studio": "drizzle-kit studio",
     "sync": "tsx --env-file-if-exists=.env.local scripts/sync.ts",
+    "gamma:export": "tsx --env-file-if-exists=.env.local scripts/export-gamma-show.ts",
     "build:ocr": "bash desktop/scripts/build-receipt-ocr.sh"
   },
   "engines": {

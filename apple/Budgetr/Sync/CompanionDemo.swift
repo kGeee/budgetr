@@ -196,7 +196,45 @@ enum CompanionDemo {
         let flexible = budgets.filter { !$0.isFixed }.reduce(0) { $0 + $1.spentCents }
         summary.flexibleSpendByDay = thisMonth.map { .init(d: $0.d, cents: $0.cents * flexible / monthTotal) }
         summary.recaps = recaps(todaySec: todaySec, worth: worth)
+        summary.gamma = [gamma(nowSec: Int(Date().timeIntervalSince1970))]
         return summary
+    }
+
+    /// An index's nearest expiry mid-session: calls stacked above spot, puts
+    /// below, and a net line that dipped under zero before recovering.
+    private static func gamma(nowSec: Int) -> Summary.Gamma {
+        let asOf = nowSec - nowSec % 300
+        let spot = 685_037
+        let rows: [Summary.Gamma.Strike] = (0..<25).map { i in
+            let strike = 679_000 + i * 500
+            let call = strike >= spot
+                ? max(40_000_000, 1_250_000_000 - abs(strike - 690_000) / 500 * 190_000_000)
+                : 30_000_000 + i * 4_000_000
+            let put = strike < spot
+                ? -max(40_000_000, 1_100_000_000 - abs(strike - 680_000) / 500 * 170_000_000)
+                : -(120_000_000 - min(110_000_000, (i - 12) * 9_000_000))
+            return .init(strike: strike, call: call, put: put, net: call + put)
+        }
+        let session: [Summary.Gamma.Point] = (0..<48).map { i in
+            let swing = sin(Double(i) / 7.5) * 900_000_000 + Double(i) * 22_000_000 - 350_000_000
+            return .init(t: asOf - (47 - i) * 300, net: Int(swing), spot: spot - 900 + i * 19)
+        }
+        let call = rows.reduce(0) { $0 + $1.call }
+        let put = rows.reduce(0) { $0 + $1.put }
+        return .init(
+            ticker: "SPX", asOf: asOf, expiries: [isoDay(asOf)], spot: spot,
+            call: call, put: put, net: call + put,
+            callWall: 690_000, putWall: 680_000, flip: 684_250,
+            rows: rows, session: session
+        )
+    }
+
+    private static func isoDay(_ sec: Int) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone(identifier: "America/New_York")
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: Date(timeIntervalSince1970: TimeInterval(sec)))
     }
 
     /// The year so far and its latest quarter, with every section present.
