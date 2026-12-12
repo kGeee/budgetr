@@ -1,0 +1,8 @@
+"Account","Flag","Date","Payee","Category Group/Category","Category Group","Category","Memo","Outflow","Inflow","Cleared"
+"Checking","","12/01/2026","Starting Balance","Inflow: Ready to Assign","Inflow","Ready to Assign","",$0.00,$1000.00,"Reconciled"
+"Checking","","12/02/2026","Trader Joe's","Everyday Expenses: Groceries","Everyday Expenses","Groceries","Split (1/2) food",$40.00,$0.00,"Cleared"
+"Checking","","12/02/2026","Trader Joe's","Everyday Expenses: Household","Everyday Expenses","Household","Split (2/2) soap",$10.00,$0.00,"Cleared"
+"Checking","","12/03/2026","Transfer : Visa","","","","card payment",$200.00,$0.00,"Cleared"
+"Visa","","12/03/2026","Transfer : Checking","","","","card payment",$0.00,$200.00,"Cleared"
+"Visa","Red","12/04/2026","Netflix","Monthly Bills: Streaming","Monthly Bills","Streaming","",$15.49,$0.00,"Uncleared"
+"Checking","","12/05/2026","Acme Corp","Inflow: Ready to Assign","Inflow","Ready to Assign","paycheck",$0.00,"$2,500.00","Cleared"

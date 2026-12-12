@@ -80,11 +80,17 @@ export const transactions = sqliteTable(
       onDelete: "set null",
     }),
     notes: text("notes"),
+    // Set on rows that came from a bank/budget-app file or YNAB (lib/import/bank),
+    // so an import can be undone as a unit. Null for Plaid-synced rows.
+    importBatchId: text("import_batch_id").references(() => importBatches.id, {
+      onDelete: "set null",
+    }),
   },
   (t) => [
     index("tx_date_idx").on(t.date),
     index("tx_account_idx").on(t.accountId),
     index("tx_reviewed_idx").on(t.reviewed),
+    index("tx_import_batch_idx").on(t.importBatchId),
   ],
 );
 
@@ -146,6 +152,11 @@ export const budgets = sqliteTable("budgets", {
   // than burning evenly, so the Budgets page reads it as paid/unpaid and leaves
   // it out of the spending pace. Off by default — nothing changes until flagged.
   fixed: integer("fixed", { mode: "boolean" }).notNull().default(false),
+  // Whether budgetr may decide `fixed` on its own. On (the default), a budget
+  // whose spend keeps landing in one big charge is treated as fixed without
+  // being flagged. Turning the fixed switch off by hand clears this, so a
+  // detected bill the user disagrees with stays flexible.
+  fixedAuto: integer("fixed_auto", { mode: "boolean" }).notNull().default(true),
 });
 
 /**
@@ -371,11 +382,14 @@ export const investmentTransactions = sqliteTable(
 /**
  * One row per file import — the reconcile summary and the unit of undo. Every
  * imported `investment_transactions` row points here via importBatchId, so
- * reverting a batch cascade-deletes exactly the trades it introduced.
+ * reverting a batch cascade-deletes exactly the trades it introduced. Bank
+ * imports (lib/import/bank) point `transactions.import_batch_id` here the same
+ * way; their batches span accounts, so accountId is null for those.
  */
 export const importBatches = sqliteTable("import_batches", {
   id: text("id").primaryKey(),
-  source: text("source").notNull(), // ofx | qfx | csv
+  // Trades: ofx | qfx | csv. Bank transactions: bank_csv | bank_ofx | ynab_csv | ynab_api | actual.
+  source: text("source").notNull(),
   broker: text("broker"), // detected/selected broker key, or null (custom CSV)
   accountId: text("account_id").references(() => accounts.id, { onDelete: "cascade" }),
   fileName: text("file_name"),
@@ -1029,3 +1043,35 @@ export type ExchangeRate = typeof exchangeRates.$inferSelect;
 export type AppSetting = typeof appSettings.$inferSelect;
 export type Dashboard = typeof dashboards.$inferSelect;
 export type DashboardWidget = typeof dashboardWidgets.$inferSelect;
+
+/**
+ * Intraday dealer-gamma snapshots for the Gamma desk. One row per
+ * (ticker, scope, five-minute bucket): the totals, the three chart levels and
+ * the banded per-strike ladder as JSON. The chain itself is never stored, so
+ * the net-gamma-today line and the 15m / 1h change columns come from here.
+ * `date` is the New York session date; rows are pruned after a few sessions.
+ */
+export const gammaSnapshots = sqliteTable(
+  "gamma_snapshots",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    ticker: text("ticker").notNull(), // underlying, uppercased
+    scope: text("scope").notNull(), // 0dte | week | all
+    date: text("date").notNull(), // YYYY-MM-DD, New York
+    bucket: integer("bucket").notNull(), // epoch ms floored to 5 minutes
+    spot: real("spot").notNull(),
+    callGex: real("call_gex").notNull(),
+    putGex: real("put_gex").notNull(),
+    netGex: real("net_gex").notNull(),
+    callWall: real("call_wall"),
+    putWall: real("put_wall"),
+    flip: real("flip"),
+    expiries: text("expiries").notNull(), // JSON string[]
+    ladder: text("ladder").notNull(), // JSON GammaRow[]
+    capturedAt: integer("captured_at", { mode: "timestamp" }).notNull(),
+  },
+  (t) => [
+    uniqueIndex("gamma_snap_key_idx").on(t.ticker, t.scope, t.bucket),
+    index("gamma_snap_day_idx").on(t.ticker, t.scope, t.date),
+  ],
+);

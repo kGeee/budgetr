@@ -1,6 +1,6 @@
 import Foundation
 
-/// Month-to-date derivations for the paired screens — `mobile/src/spending.ts`.
+/// Month-to-date derivations for the paired screens — `archive/expo-companion/src/spending.ts`.
 ///
 /// The phone is not a calculator, but the Summary carries no per-category month
 /// total, so these are the minimum re-slicings needed to draw one. Nothing here

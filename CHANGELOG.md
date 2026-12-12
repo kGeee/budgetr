@@ -7,6 +7,88 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Bills like rent no longer distort the spending pace.** A budget whose spend
+  keeps landing in one charge is now treated as a fixed cost automatically: it
+  is read as paid or not, and left out of the even-pace line on Budgets, Home
+  and the phone. Before, this needed a switch in the budget editor, so the
+  month looked under pace until rent went out and over it afterwards. The
+  switch is still there and now reads "on · detected"; turning it off sticks.
+- The Expo companion app moved to `archive/expo-companion/`. The native app in
+  `apple/` is the only phone app from here on.
+
+## [0.18.0] — 2026-12-11
+
+More ways to get your money in, a way to ask about it, and dealer gamma for
+the Options desk.
+
+**Upgrade note:** SimpleFIN is now the first choice in onboarding; Plaid works
+exactly as before. The AI assistant is off until you turn it on and add your
+own Anthropic API key. Gamma lives in the Options desk, which needs
+Settings → Trading desk switched on, and the phone shows it only with an iOS
+build that includes this release.
+
+### Added
+
+- **SimpleFIN bank sync.** Connect your banks at SimpleFIN Bridge, paste one
+  setup token in onboarding or Settings → Connections, and budgetr pulls the
+  last 90 days and keeps syncing. SimpleFIN is a paid service you subscribe to
+  directly; budgetr doesn't resell it. Connections sit beside Plaid links with
+  the same health chips, auto-sync and Disconnect, and your edits (category,
+  notes, reviewed, hidden accounts) survive each sync. Brokerage accounts sync
+  balances and transactions only; SimpleFIN doesn't carry holdings.
+- **Import from a bank file, YNAB or Actual Budget.** Transactions → Import
+  takes a bank's CSV, OFX or QFX download, a YNAB export or personal access
+  token, or an Actual Budget export. One review screen shows the accounts it
+  will create or add to, how categories map and which rows budgetr already
+  has, before anything is saved. A bank CSV gets a column-matching screen that
+  is remembered for the next download from the same bank. Splits and transfers
+  come across as splits and matched transfers, importing the same file twice
+  adds nothing, and every import can be undone from the history on that page.
+- **Guided Plaid setup (desktop app).** "Start guided setup" opens Plaid's
+  dashboard in a pane inside budgetr beside a five-step checklist that ticks
+  itself off as you go, ending with the usual key check. Only Plaid's pages
+  load in the pane; anything else opens in your own browser. budgetr never
+  reads the page: you copy and paste the keys yourself. The manual steps are
+  still there under "Or do it yourself".
+- **AI assistant (optional).** Turn it on in Settings → AI assistant, add your
+  own Anthropic API key, and a chat bubble appears on every page. Ask "how did
+  dining change this year?" and the answer streams in, with a chart or table
+  drawn inline when one helps. Nothing is sent until the assistant is on, a
+  key is saved and the one-time notice is accepted; after that, your question
+  and only the figures needed to answer it go to Anthropic under your key.
+  Chat history lasts until the page reloads.
+- **Gamma desk.** Options → Gamma shows dealer gamma exposure for one symbol:
+  the call wall, put wall and flip level over the session's candles, net
+  gamma through the day, and a per-strike ladder with its 15-minute and
+  one-hour change, for the nearest expiry, this week or all expiries. It reads
+  Cboe's delayed chain, records a snapshot every five minutes while the
+  session is open, and falls back to the last one when the feed doesn't
+  answer. Snapshots are kept for ten sessions.
+- **0DTE gamma on the phone.** The Mac sends the nearest-expiry gamma for the
+  two symbols you last opened on the Gamma desk, and Holdings on the companion
+  gets a Dealer gamma row. It opens a ladder with calls to the left of the
+  strike and puts to the right, each bar with its figure, the walls outlined
+  and spot drawn through it, above the net line for the session. Figures are
+  computed on the Mac from market-wide data; the legs you hold are not sent.
+
+### Changed
+
+- **Onboarding asks how to reach your banks.** After Welcome, a Choose step
+  offers SimpleFIN or Plaid, and the welcome step links to Import for anyone
+  who would rather start from a file.
+
+### Known limits
+
+- **Not yet run against the live services.** SimpleFIN, the YNAB token import,
+  the AI assistant and the Gamma desk's Cboe feed were each tested against
+  recorded or synthetic data, not a real account, key or chain.
+- **AI assistant and privacy mode.** Privacy mode masks figures in the
+  assistant's charts but not numbers written in its replies.
+- **The demo banner's setup dialog is still Plaid-only.** SimpleFIN is
+  reachable from Settings there.
+
 ## [0.17.0] — 2026-12-07
 
 The recap: your year and each quarter in review, built from the real ledger.

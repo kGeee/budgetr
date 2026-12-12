@@ -27,6 +27,8 @@ import {
   SimplefinConnect,
 } from "@/components/onboarding/simplefin-connect";
 import { Stepper, Step, Walk, A } from "@/components/onboarding/onboarding-steps";
+import { GuidedSetupCallout, PlaidGuidedSetup } from "@/components/onboarding/plaid-guided-setup";
+import { usePlaidGuideBridge } from "@/lib/desktop-bridge";
 
 type Initial = {
   hasPlaidKeys: boolean;
@@ -67,6 +69,9 @@ export function OnboardingWizard({ initial }: { initial: Initial }) {
     initial.connected ? "done" : initial.hasPlaidKeys ? "connect" : "welcome",
   );
   const [syncing, startSync] = useTransition();
+  // Desktop app only: Plaid's dashboard in a pane inside budgetr, with a checklist.
+  const guideBridge = usePlaidGuideBridge();
+  const [guided, setGuided] = useState(false);
   const steps: readonly (readonly [StepId, string])[] = PATHS[path];
   const labels = steps.map(([, label]) => label);
   const index = Math.max(0, steps.findIndex(([id]) => id === current));
@@ -80,6 +85,28 @@ export function OnboardingWizard({ initial }: { initial: Initial }) {
       }
       router.push("/overview");
     });
+
+  const keys = {
+    hasPlaidKeys: initial.hasPlaidKeys,
+    env: initial.env,
+    hasFinnhub: initial.hasFinnhub,
+    clientIdHint: initial.clientIdHint,
+  };
+
+  if (guided && guideBridge) {
+    return (
+      <PlaidGuidedSetup
+        bridge={guideBridge}
+        keys={keys}
+        onClose={() => setGuided(false)}
+        onSaved={() => {
+          setGuided(false);
+          setPath("plaid");
+          setStep("connect");
+        }}
+      />
+    );
+  }
 
   return (
     <div className="mx-auto max-w-xl space-y-6">
@@ -104,14 +131,21 @@ export function OnboardingWizard({ initial }: { initial: Initial }) {
                   <ShieldCheck size={15} /> Your access is encrypted and never leaves this device.
                 </p>
                 <p className="mt-4 border-t border-line pt-4 text-sm text-[var(--muted)]">
-                  No bank connection needed to start —{" "}
+                  No bank connection needed to start:{" "}
+                  <a
+                    href="/transactions/import"
+                    className="text-[var(--brass)] underline decoration-[var(--brass-dim)] underline-offset-2 hover:decoration-[var(--brass)]"
+                  >
+                    import transactions
+                  </a>{" "}
+                  from your bank&apos;s CSV or OFX download, YNAB or Actual Budget, or{" "}
                   <a
                     href="/investments/import"
                     className="text-[var(--brass)] underline decoration-[var(--brass-dim)] underline-offset-2 hover:decoration-[var(--brass)]"
                   >
                     import your broker&apos;s trade history
                   </a>{" "}
-                  from an OFX/QFX file and see your portfolio right away.
+                  and see your portfolio right away.
                 </p>
               </>
             }
@@ -192,23 +226,33 @@ export function OnboardingWizard({ initial }: { initial: Initial }) {
             back={() => setStep("choose")}
             next={() => setStep("enter")}
             body={
-              <ol className="space-y-4">
-                <Walk n={1}>
-                  Create a free account at{" "}
-                  <A href="https://dashboard.plaid.com/signup">dashboard.plaid.com</A>.
-                </Walk>
-                <Walk n={2}>
-                  Open{" "}
-                  <A href="https://dashboard.plaid.com/developers/keys">Developers → Keys</A> and copy
-                  your <b>client ID</b> and a <b>secret</b>.
-                </Walk>
-                <Walk n={3}>
-                  Pick an environment. <b>Sandbox</b> is free and uses fake data — perfect to try
-                  budgetr now (log in with <code className="mono">user_good</code> /{" "}
-                  <code className="mono">pass_good</code>). <b>Production</b> connects your real banks;
-                  Plaid grants production access on request (pay-as-you-go with a free allowance).
-                </Walk>
-              </ol>
+              <>
+                {guideBridge && (
+                  <div className="mb-6">
+                    <GuidedSetupCallout onStart={() => setGuided(true)} />
+                    <p className="mt-5 text-xs uppercase tracking-wide text-[var(--muted)]">
+                      Or do it yourself
+                    </p>
+                  </div>
+                )}
+                <ol className="space-y-4">
+                  <Walk n={1}>
+                    Create a free account at{" "}
+                    <A href="https://dashboard.plaid.com/signup">dashboard.plaid.com</A>.
+                  </Walk>
+                  <Walk n={2}>
+                    Open{" "}
+                    <A href="https://dashboard.plaid.com/developers/keys">Developers → Keys</A> and copy
+                    your <b>client ID</b> and a <b>secret</b>.
+                  </Walk>
+                  <Walk n={3}>
+                    Pick an environment. <b>Sandbox</b> is free and uses fake data — perfect to try
+                    budgetr now (log in with <code className="mono">user_good</code> /{" "}
+                    <code className="mono">pass_good</code>). <b>Production</b> connects your real banks;
+                    Plaid grants production access on request (pay-as-you-go with a free allowance).
+                  </Walk>
+                </ol>
+              </>
             }
           />
         )}

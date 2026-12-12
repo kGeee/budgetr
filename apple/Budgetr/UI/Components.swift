@@ -1,6 +1,6 @@
 import SwiftUI
 
-// The companion's design system (mobile/src/ui/bits.tsx + motion.tsx), as
+// The companion's design system (archive/expo-companion/src/ui/bits.tsx + motion.tsx), as
 // native SwiftUI: gradient cards with a soft drop, the brass eyebrow, recessed
 // stat wells, the pill segmented control, the striped allowance meter, and the
 // press-down scale every tappable surface shares. Screens compose these rather

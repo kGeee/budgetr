@@ -704,11 +704,18 @@ export async function setBudgetRollover(categoryId: string, enabled: boolean) {
 
 /**
  * Mark a category's budget as a fixed cost (rent, a loan payment). Fixed
- * budgets are read as paid/unpaid and left out of the spending pace. No-op if
- * the category has no budget row yet, like the rollover toggle.
+ * budgets are read as paid/unpaid and left out of the spending pace. A budget
+ * is also treated as fixed on its own when its spend keeps landing in one
+ * charge (see `looksFixed`), until this is called with `false`. No-op if the
+ * category has no budget row yet, like the rollover toggle.
  */
 export async function setBudgetFixed(categoryId: string, fixed: boolean) {
-  db.update(budgets).set({ fixed }).where(eq(budgets.categoryId, categoryId)).run();
+  // Switching it off is a decision, so it also stops budgetr from detecting
+  // the budget as fixed again; switching it on leaves detection alone.
+  db.update(budgets)
+    .set(fixed ? { fixed } : { fixed, fixedAuto: false })
+    .where(eq(budgets.categoryId, categoryId))
+    .run();
   revalidateAll();
 }
 

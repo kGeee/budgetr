@@ -26,12 +26,14 @@
     "db:reset-items": "tsx --env-file-if-exists=.env.local scripts/reset-items.ts",
     "db:studio": "drizzle-kit studio",
     "sync": "tsx --env-file-if-exists=.env.local scripts/sync.ts",
+    "gamma:export": "tsx --env-file-if-exists=.env.local scripts/export-gamma-show.ts",
     "build:ocr": "bash desktop/scripts/build-receipt-ocr.sh"
   },
   "engines": {
     "node": ">=20.9"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.13.0",
     "@budgetr/core": "file:../packages/core",
     "@budgetr/sync-crypto": "file:../packages/sync-crypto",
     "@vercel/analytics": "^2.0.1",

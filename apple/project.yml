@@ -115,6 +115,7 @@ targets:
       - path: Tests
       - path: Budgetr/Domain/MonthSummary.swift
       - path: Budgetr/Domain/BudgetPacing.swift
+      - path: Budgetr/Domain/FixedBills.swift
       - path: Budgetr/Domain/CategoryMapping.swift
       # The companion wire format — crypto, pairing, the Summary contract and
       # its derivations — is pure Foundation too, and the part most worth

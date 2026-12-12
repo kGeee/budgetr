@@ -25,7 +25,7 @@ import {
 } from "@/components/transactions/ledger-bits";
 import { UpcomingBills } from "@/components/budget/upcoming-bills";
 import { Figure, Hero, Mark, SectionHead, Stat, StatStrip } from "@/components/ui/statement";
-import type { MonthPace } from "@/lib/home-layout";
+import { expectedShare, type MonthPace } from "@/lib/home-layout";
 import {
   WidgetControls,
   type ControlOption,
@@ -561,18 +561,29 @@ function TopVendorsList({
 const BUDGET_ROWS = 5;
 
 /** A thin progress bar with a tick where today falls in the month. */
-function PaceBar({ used, elapsed, over }: { used: number; elapsed: number; over: boolean }) {
+function PaceBar({
+  used,
+  elapsed,
+  over,
+}: {
+  used: number;
+  /** Where the bar should have reached by today; null for a bill with no pace. */
+  elapsed: number | null;
+  over: boolean;
+}) {
   return (
     <div className="relative h-1 rounded-full bg-[var(--panel-2)]">
       <span
         className={`absolute inset-y-0 left-0 rounded-full ${over ? "bg-[var(--coral)]" : "bg-[var(--jade)]"}`}
         style={{ width: `${Math.min(Math.max(used, 0), 1) * 100}%` }}
       />
-      <span
-        aria-hidden
-        className="absolute -top-[3px] h-2.5 w-px bg-[var(--paper)]"
-        style={{ left: `${Math.min(Math.max(elapsed, 0), 1) * 100}%` }}
-      />
+      {elapsed != null && (
+        <span
+          aria-hidden
+          className="absolute -top-[3px] h-2.5 w-px bg-[var(--paper)]"
+          style={{ left: `${Math.min(Math.max(elapsed, 0), 1) * 100}%` }}
+        />
+      )}
     </div>
   );
 }
@@ -583,9 +594,10 @@ function BudgetsBody({
   pace,
 }: {
   summary: BudgetSummary;
-  rows: BudgetRow[];
+  rows: (BudgetRow & { fixed?: boolean })[];
   pace: MonthPace;
 }) {
+  const hasFixed = rows.some((r) => r.fixed);
   const monthLabel = new Date(`${summary.month}-01T00:00:00`).toLocaleDateString("en-US", {
     month: "long",
     year: "numeric",
@@ -611,7 +623,7 @@ function BudgetsBody({
             name={monthLabel}
             budget={summary.totalBudget}
             spent={summary.totalSpent}
-            elapsed={pace.elapsed}
+            elapsed={expectedShare(summary, pace.elapsed)}
             sub={`${formatCurrency(summary.totalSpent)} spent of ${formatCurrency(summary.totalBudget)} budgeted`}
           />
           {rows.slice(0, BUDGET_ROWS).map((r) => (
@@ -620,12 +632,14 @@ function BudgetsBody({
               name={r.name}
               budget={r.budget ?? 0}
               spent={r.spent}
-              elapsed={pace.elapsed}
+              elapsed={r.fixed ? null : pace.elapsed}
             />
           ))}
           <p className="mt-2.5 text-xs text-[var(--muted)]">
             {pace.daysLeft > 0
-              ? `The tick on each bar is today, day ${pace.day} of ${pace.daysInMonth}.`
+              ? `The tick on each bar is where spending should be today, day ${pace.day} of ${pace.daysInMonth}.${
+                  hasFixed ? " Fixed bills count once paid, so they carry no tick." : ""
+                }`
               : `${monthLabel} is finished, so the tick sits at the end of each bar.`}
           </p>
         </>
@@ -644,7 +658,7 @@ function BudgetLine({
   name: string;
   budget: number;
   spent: number;
-  elapsed: number;
+  elapsed: number | null;
   sub?: string;
 }) {
   const left = budget - spent;

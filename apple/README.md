@@ -57,7 +57,7 @@ Both `platform=macOS` and `generic/platform=iOS Simulator` build green.
 
 ## Ship it to TestFlight
 
-EAS builds the Expo companion (`mobile/`); it can't build this target. The
+EAS builds the Expo companion (`archive/expo-companion/`, archived); it can't build this target. The
 native app ships with Xcode's own tooling instead, under the same Apple team:
 
 1. **Once:** create the App Store Connect record — Apps → **+** → New App,
@@ -141,7 +141,7 @@ Expo app) for now.
 - `Sync/SummaryContract.swift` — the Summary v2 contract; a newer format reads
   as "update the app", never as corrupt data.
 - `Sync/CompanionModel.swift` — the month-to-date re-slicing from
-  `mobile/src/spending.ts`; the phone computes nothing financial.
+  `archive/expo-companion/src/spending.ts`; the phone computes nothing financial.
 - `Sync/CompanionStore.swift` — pairing, the relay GET with ETag, and a
   file-protected cache so the app opens on numbers.
 
@@ -150,7 +150,7 @@ pairing screen and in More.
 
 ## Design system
 
-`Budgetr/UI/` is the companion's design system (`mobile/src/ui/*`) in SwiftUI,
+`Budgetr/UI/` is the companion's design system (`archive/expo-companion/src/ui/*`) in SwiftUI,
 so the three apps read as one product:
 
 - `Components.swift` — gradient `Card`s with a lit edge and soft drop, the
