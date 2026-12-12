@@ -337,7 +337,11 @@ final class CoreDataLedgerEditor: LedgerEditing {
                 b.category = c
             }
             if b.amount != amount { b.amount = amount }
-            if let fixed, b.fixed != fixed { b.fixed = fixed }
+            if let fixed {
+                if b.fixed != fixed { b.fixed = fixed }
+                // Switching it off is a decision: stop detecting it as fixed.
+                if !fixed, b.fixedAuto { b.fixedAuto = false }
+            }
         }
     }
 
@@ -351,7 +355,10 @@ final class CoreDataLedgerEditor: LedgerEditing {
     func setBudgetFixed(categoryId: String, _ fixed: Bool) throws {
         try write { ctx in
             let c = try category(categoryId, ctx)
-            if let b = c.budget, b.fixed != fixed { b.fixed = fixed }
+            guard let b = c.budget else { return }
+            if b.fixed != fixed { b.fixed = fixed }
+            // Switching it off is a decision: stop detecting it as fixed.
+            if !fixed, b.fixedAuto { b.fixedAuto = false }
         }
     }
 }

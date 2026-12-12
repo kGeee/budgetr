@@ -305,9 +305,22 @@ extension SummaryBuilder {
         }
 
         /// `getEnvelopeBudgets().filter(b => b.fixed)` — a fixed flag counts
-        /// whenever a budget row exists, even a zero one.
+        /// whenever a budget row exists, even a zero one. A budget still on
+        /// automatic is also fixed when its spend keeps landing in one charge
+        /// (`detectFixedBudgets`): settled rows from the three complete months
+        /// before the budget month.
         private var fixedIds: Set<String> {
-            Set(spendingCategories.filter { $0.budgetAmount != nil && $0.budgetFixed }.map(\.id))
+            var ids = Set(spendingCategories.filter { $0.budgetAmount != nil && $0.budgetFixed }.map(\.id))
+            var limits: [String: Double] = [:]
+            for c in spendingCategories where !c.budgetFixed && c.budgetFixedAuto {
+                if let amount = c.budgetAmount, amount > 0 { limits[c.id] = amount }
+            }
+            let charges = spendRows.compactMap { r -> FixedBills.Charge? in
+                guard counts(r.pending), r.amount > 0, let id = r.categoryId else { return nil }
+                return FixedBills.Charge(categoryId: id, date: r.date, amount: r.amount)
+            }
+            ids.formUnion(FixedBills.detect(limits: limits, charges: charges, month: budgetMonth))
+            return ids
         }
 
         /// `getBudgetsWithSpend().filter(budget > 0)` → buildSummary budgets.

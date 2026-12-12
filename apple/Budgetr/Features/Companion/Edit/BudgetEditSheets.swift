@@ -49,7 +49,15 @@ struct BudgetsManagerSheet: View {
 
     private func reload() {
         companion.seedCategoriesIfNeeded()
-        rows = (try? CompanionStore.standaloneLedgerEditor?.categoryRows()) ?? []
+        // The summary knows which budgets read as fixed, including ones worked
+        // out from how the bill lands rather than flagged. Showing that here
+        // keeps the switch honest, and saving an amount never undoes it.
+        let fixed = Set((companion.summary?.budgets ?? []).filter { $0.fixed == true }.map(\.category))
+        rows = ((try? CompanionStore.standaloneLedgerEditor?.categoryRows()) ?? []).map { row in
+            var row = row
+            if fixed.contains(row.id) { row.budgetFixed = true }
+            return row
+        }
     }
 }
 

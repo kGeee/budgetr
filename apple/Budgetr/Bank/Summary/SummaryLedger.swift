@@ -27,6 +27,8 @@ struct SummaryLedger {
         /// The category's budget row, when it has one (`LEFT JOIN budgets`).
         var budgetAmount: Double?
         var budgetFixed: Bool
+        /// The budget may be read as fixed from its history (`budgets.fixed_auto`).
+        var budgetFixedAuto: Bool = true
     }
 
     struct Split {
@@ -142,7 +144,8 @@ extension SummaryLedger {
             guard let id = c.id else { return nil }
             return Category(id: id, name: c.name ?? "", icon: c.icon, group: c.group,
                             plaidPrimary: c.plaidPrimary, sortOrder: c.sortOrder, archived: c.archived,
-                            budgetAmount: c.budget.map { $0.amount }, budgetFixed: c.budget?.fixed ?? false)
+                            budgetAmount: c.budget.map { $0.amount }, budgetFixed: c.budget?.fixed ?? false,
+                            budgetFixedAuto: c.budget?.fixedAuto ?? true)
         }, \.id)
 
         ledger.transactions = uniq(try fetch(CDTransaction.self, "CDTransaction").compactMap { t in

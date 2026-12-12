@@ -98,7 +98,13 @@ final class SummaryBuilderBehaviourTests: XCTestCase {
 
     func testFlexibleSeriesOnlyWhenABudgetIsFixed() throws {
         XCTAssertNotNil(try build().flexibleSpendByDay)
-        try object(CDBudget.self, id: "bud_rent").fixed = false
+        // Unflagged, rent is still fixed: it has landed in one charge the size
+        // of its budget in the months before this one (web `looksFixed`).
+        let rent = try object(CDBudget.self, id: "bud_rent")
+        rent.fixed = false
+        XCTAssertEqual(try build().budgets.first { $0.category == "cat_rent" }?.fixed, true)
+        // Switching fixed off by hand also stops the detection.
+        rent.fixedAuto = false
         let s = try build()
         XCTAssertNil(s.flexibleSpendByDay)
         XCTAssertTrue(s.budgets.allSatisfy { $0.fixed == nil }, "fixed is sent only when true")
