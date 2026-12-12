@@ -168,3 +168,35 @@ export function mixSlices(rows: CategorySpend[], totalCents: number, max = 6) {
   const rest = Math.max(0, totalCents - named);
   return rest > 0 ? [...head, { id: "__rest", name: "Everything else", cents: rest }] : head;
 }
+
+/**
+ * What a pace chart should plot. A fixed cost (rent) lands in one charge, so
+ * holding it to an even daily burn reads as under pace until the bill and over
+ * it afterwards. Once the Mac marks any budget fixed it also sends the daily
+ * series without them; pace is then judged on the flexible budgets alone, the
+ * same split the desktop Budgets page makes. Otherwise: budgeted spend against
+ * every limit, falling back to all spend for a Mac too old to send that series.
+ */
+export function paceInputs(
+  summary:
+    | {
+        budgets: { limitCents: number; fixed?: boolean }[];
+        spendByDay?: SparkPoint[];
+        budgetSpendByDay?: SparkPoint[];
+        flexibleSpendByDay?: SparkPoint[];
+      }
+    | null
+    | undefined,
+): { series: SparkPoint[]; limitCents: number; flexible: boolean } {
+  const budgets = summary?.budgets ?? [];
+  const totalLimit = budgets.reduce((a, b) => a + b.limitCents, 0);
+  const flexibleLimit = budgets.reduce((a, b) => a + (b.fixed ? 0 : b.limitCents), 0);
+  if (summary?.flexibleSpendByDay && flexibleLimit > 0 && flexibleLimit < totalLimit) {
+    return { series: summary.flexibleSpendByDay, limitCents: flexibleLimit, flexible: true };
+  }
+  return {
+    series: summary?.budgetSpendByDay ?? summary?.spendByDay ?? [],
+    limitCents: totalLimit,
+    flexible: false,
+  };
+}

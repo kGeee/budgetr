@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The phone's half of companion sync, read-only.
 ///
-/// Port of the read path in `mobile/src/sync/client.ts`: GET the summary with
+/// Port of the read path in `archive/expo-companion/src/sync/client.ts`: GET the summary with
 /// `If-None-Match`, open the envelope, gate on version, keep it. No outbox —
 /// this build shows what the Mac publishes and sends nothing back.
 struct RelayClient {

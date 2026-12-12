@@ -5,6 +5,8 @@ Two apps share this repo:
 - **`web/`** — the Next.js 16 + TypeScript app (SQLite via Drizzle, Plaid + Finnhub + Yahoo Finance). This is the original budgetr and the source of truth for business logic. It also serves as a thin backend proxy holding the Plaid/Finnhub secrets that can't ship in an app binary.
 - **`apple/`** — the native SwiftUI app for macOS + iOS (Core Data + NSPersistentCloudKitContainer for private-database iCloud sync). Generated via XcodeGen from `apple/project.yml`. See `apple/README.md` and `SWIFT_MIGRATION_PLAN.md`.
 
+The older Expo companion is archived at `archive/expo-companion/` (it was `mobile/`). It is not built or released; don't add features there. `packages/core` is still shared by `web/`.
+
 ## Working in `web/`
 
 cd into `web/` first — that's where `package.json`, `node_modules`, and the env files live.

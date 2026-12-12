@@ -5,8 +5,9 @@
 import React, { useCallback, useMemo, useRef, useState } from "react";
 import { PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Defs, Line, LinearGradient as SvgGradient, Path, Circle, Stop } from "react-native-svg";
-import type { BudgetSummary, SparkPoint } from "@budgetr/core";
+import type { SparkPoint } from "@budgetr/core";
 import { money } from "@/format";
+import { paceInputs } from "@/spending";
 import { CategoryIcon, catName, categoryIndex } from "@/categories";
 import * as haptics from "@/haptics";
 import { F, stateColor, T } from "@/theme";
@@ -22,7 +23,17 @@ import { useEntering } from "@/ui/motion";
  * jade while under pace, coral once ahead of it; scrubbing reads any day's
  * cumulative total with haptic detents (today and day 1 tap harder).
  */
-function PaceChart({ spendByDay, budgets }: { spendByDay: SparkPoint[]; budgets: BudgetSummary[] }) {
+function PaceChart({
+  spendByDay,
+  totalLimit,
+  flexible,
+}: {
+  spendByDay: SparkPoint[];
+  /** The limit the pace line climbs to: flexible budgets only when `flexible`. */
+  totalLimit: number;
+  /** Fixed costs are left out of both the line and the limit. */
+  flexible: boolean;
+}) {
   const [width, setWidth] = useState(0);
   const [active, setActive] = useState<number | null>(null);
   const widthRef = useRef(0);
@@ -32,7 +43,6 @@ function PaceChart({ spendByDay, budgets }: { spendByDay: SparkPoint[]; budgets:
   const now = new Date();
   const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
   const today = Math.min(now.getDate(), daysInMonth);
-  const totalLimit = budgets.reduce((a, b) => a + b.limitCents, 0);
 
   // Cumulative spend per day-of-month, from the synced daily series.
   const cum = useMemo(() => {
@@ -114,10 +124,12 @@ function PaceChart({ spendByDay, budgets }: { spendByDay: SparkPoint[]; budgets:
     <Card>
       <View style={pc.head}>
         <View>
-          <Eyebrow color={left < 0 ? T.coral : T.brass}>{left < 0 ? "Over budget" : "Left to spend"}</Eyebrow>
+          <Eyebrow color={left < 0 ? T.coral : T.brass}>
+            {left < 0 ? "Over budget" : flexible ? "Flexible left to spend" : "Left to spend"}
+          </Eyebrow>
           <Text style={[pc.big, left < 0 && { color: T.coral }]}>{money(Math.abs(left))}</Text>
           <Text style={pc.sub}>
-            {money(spentToDate)} of {money(totalLimit)} · {monthLabel}
+            {money(spentToDate)} of {money(totalLimit)} · {flexible ? "fixed bills aside" : monthLabel}
           </Text>
         </View>
         <View style={pc.legend}>
@@ -208,12 +220,13 @@ export default function Budgets() {
 
   const budgets = summary?.budgets ?? [];
   const catIndex = categoryIndex(summary);
+  const pace = paceInputs(summary);
 
   return (
     <Screen title="Budgets" refreshing={refreshing} onRefresh={() => void refresh({ manual: true })}>
         <SyncBanner />
         <Animated.View entering={entering(0)}>
-          <PaceChart spendByDay={summary?.spendByDay ?? []} budgets={budgets} />
+          <PaceChart spendByDay={pace.series} totalLimit={pace.limitCents} flexible={pace.flexible} />
         </Animated.View>
         {budgets.length === 0 && <Text style={s.emptyText}>No budgets set — add limits on your Mac.</Text>}
         {budgets.length > 0 && (

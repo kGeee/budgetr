@@ -2,7 +2,7 @@
 #
 # Archive the iOS app and upload it to TestFlight.
 #
-# EAS builds the Expo companion (mobile/); this is the same job for the native
+# EAS builds the Expo companion (archive/expo-companion/, archived); this is the same job for the native
 # Swift app, which EAS can't build. Same Apple team (7CK43PG7GZ), separate App
 # Store Connect record.
 #

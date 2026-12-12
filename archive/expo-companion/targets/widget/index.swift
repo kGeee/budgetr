@@ -35,6 +35,11 @@ struct WidgetPayload: Codable {
     var budgetCum: [Int]?
     var daysInMonth: Int?
     var dayOfMonth: Int?
+    // What budgetCum is paced against. Once the Mac marks a budget fixed (rent,
+    // which lands in one charge) the series and this limit leave it out and
+    // paceFlexible is true. Absent from older writers: pace against budgetCents.
+    var paceCents: Int?
+    var paceFlexible: Bool?
     // Category / week / glance widgets. All optional — a payload written by an
     // app build that predates them simply omits the keys, and those widgets
     // fall back to their empty state rather than showing a wrong zero.
@@ -446,11 +451,16 @@ struct BudgetPaceChart: View {
 private func paceToDate(_ payload: WidgetPayload) -> Int {
     let dim = payload.daysInMonth ?? 30
     let dom = payload.dayOfMonth ?? (payload.budgetCum?.count ?? 0)
-    return dim > 0 ? Int(Double(payload.budgetCents) * Double(dom) / Double(dim)) : 0
+    return dim > 0 ? Int(Double(paceLimit(payload)) * Double(dom) / Double(dim)) : 0
+}
+
+// The limit the pace line climbs to: flexible budgets only when the app says so.
+private func paceLimit(_ payload: WidgetPayload) -> Int {
+    payload.paceCents ?? payload.budgetCents
 }
 
 private func hasBudgetPace(_ payload: WidgetPayload) -> Bool {
-    payload.budgetCents > 0 && (payload.budgetCum?.count ?? 0) > 1
+    paceLimit(payload) > 0 && (payload.budgetCum?.count ?? 0) > 1
 }
 
 /// One surface: the chart runs corner to corner and the readout sits on top of
@@ -475,7 +485,7 @@ struct BudgetPaceSurface: View {
             .overlay(alignment: .topLeading) {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {
-                        EyebrowText(text: "Budget pace")
+                        EyebrowText(text: payload.paceFlexible == true ? "Flexible pace" : "Budget pace")
                         Spacer()
                         StaleNote(asOf: payload.asOf)
                     }
@@ -486,7 +496,7 @@ struct BudgetPaceSurface: View {
                         .lineLimit(1)
                         .privacySensitive()
                     HStack(spacing: 5) {
-                        Text("of \(formatCents(payload.budgetCents))")
+                        Text("of \(formatCents(paceLimit(payload)))")
                             .font(.system(size: compact ? 9.5 : 10.5))
                             .foregroundStyle(Color.mutedInk)
                             .privacySensitive()
@@ -913,7 +923,10 @@ struct BudgetLeftView: View {
     private var footer: String {
         let dom = payload.dayOfMonth ?? 0
         let dim = payload.daysInMonth ?? 30
-        let pace = spent > paceToDate(payload) ? "ahead of pace" : "on track"
+        // Pace is judged on the paced series (fixed bills left out), not on
+        // everything spent this month.
+        let paced = payload.budgetCum?.last ?? spent
+        let pace = paced > paceToDate(payload) ? "ahead of pace" : "on track"
         return "day " + String(dom) + "/" + String(dim) + " · " + pace
     }
 

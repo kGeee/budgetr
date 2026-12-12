@@ -13,7 +13,7 @@ import Constants, { ExecutionEnvironment } from "expo-constants";
 import { requireOptionalNativeModule } from "expo-modules-core";
 
 import type { Summary } from "@budgetr/core";
-import { categorySpend, monthTotals, monthWindow, type MonthWindow } from "@/spending";
+import { categorySpend, monthTotals, monthWindow, paceInputs, type MonthWindow } from "@/spending";
 
 const APP_GROUP = "group.dev.budgetr.companion";
 const KEY = "widgetPayload";
@@ -99,14 +99,25 @@ export function publishWidgetData(summary: Summary): WidgetStatus {
 // Cumulative month-to-date spend by day-of-month — the same series the app's
 // Budgets pace chart draws (budgets.tsx). Precomputed here so the Swift widget
 // only has to plot it, not redo the month/day math.
-function budgetPace(summary: Summary): { budgetCum: number[]; daysInMonth: number; dayOfMonth: number } {
+//
+// The series and the limit it is paced against come from paceInputs, so once
+// the Mac marks a budget fixed (rent) the widget leaves it out the same way the
+// app does: `paceCents` is then the flexible limit and `paceFlexible` is true.
+function budgetPace(summary: Summary): {
+  budgetCum: number[];
+  daysInMonth: number;
+  dayOfMonth: number;
+  paceCents: number;
+  paceFlexible: boolean;
+} {
+  const pace = paceInputs(summary);
   const now = new Date();
   const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
   const dayOfMonth = Math.min(now.getDate(), daysInMonth);
   const monthStart = Date.UTC(now.getFullYear(), now.getMonth(), 1) / 1000;
 
   const byDay = new Map<number, number>();
-  for (const p of summary.spendByDay ?? []) {
+  for (const p of pace.series) {
     if (p.d < monthStart) continue;
     const dom = new Date(p.d * 1000).getUTCDate();
     byDay.set(dom, (byDay.get(dom) ?? 0) + p.cents);
@@ -118,7 +129,7 @@ function budgetPace(summary: Summary): { budgetCum: number[]; daysInMonth: numbe
     run += byDay.get(d) ?? 0;
     budgetCum.push(run);
   }
-  return { budgetCum, daysInMonth, dayOfMonth };
+  return { budgetCum, daysInMonth, dayOfMonth, paceCents: pace.limitCents, paceFlexible: pace.flexible };
 }
 
 /**

@@ -22,6 +22,7 @@ import {
   mixSlices,
   monthTotals,
   monthWindow,
+  paceInputs,
   type CategorySpend,
 } from "@/spending";
 import * as haptics from "@/haptics";
@@ -380,6 +381,11 @@ export default function Spending() {
     () => (summary?.spendByDay ?? []).filter((p) => p.d >= win.startSec),
     [summary, win],
   );
+  // The pace chart leaves fixed bills out once the Mac marks any (see paceInputs).
+  const pace = useMemo(() => {
+    const p = paceInputs(summary);
+    return { ...p, totals: monthTotals(p.series, win) };
+  }, [summary, win]);
   const totalLimit = useMemo(
     () => (summary?.budgets ?? []).reduce((a, b) => a + b.limitCents, 0),
     [summary],
@@ -518,7 +524,7 @@ export default function Spending() {
           <Card style={s.chartCard}>
             <View style={s.chartHead}>
               <Eyebrow>
-                {mode === "daily" ? "By day" : mode === "pace" ? "Cumulative vs pace" : "Where it went"}
+                {mode === "daily" ? "By day" : mode === "pace" ? (pace.flexible ? "Flexible vs pace" : "Cumulative vs pace") : "Where it went"}
               </Eyebrow>
               <View style={s.segWrap}>
                 <Segmented options={CHART_MODES} value={mode} onChange={setMode} />
@@ -532,10 +538,10 @@ export default function Spending() {
                   <Text style={s.chartEmpty}>No spending recorded this month.</Text>
                 ))}
               {mode === "pace" &&
-                (totals.cumulative.length > 1 ? (
+                (pace.totals.cumulative.length > 1 ? (
                   <PaceLine
-                    cumulative={totals.cumulative}
-                    limitCents={totalLimit}
+                    cumulative={pace.totals.cumulative}
+                    limitCents={pace.limitCents}
                     daysInMonth={win.daysInMonth}
                     dayOfMonth={win.dayOfMonth}
                     height={116}

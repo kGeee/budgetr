@@ -1,6 +1,6 @@
 import SwiftUI
 
-// The paired screens — the Expo companion's tabs (mobile/src/app/*), natively
+// The paired screens — the Expo companion's tabs (archive/expo-companion/src/app/*), natively
 // and read-only. Each renders the Summary the Mac published; the derivations
 // are CompanionModel's, ported line for line from spending.ts.
 
