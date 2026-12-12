@@ -176,6 +176,13 @@
       "when": 1796865110005,
       "tag": "0024_bank_imports",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1797047283574,
+      "tag": "0025_flippant_pandemic",
+      "breakpoints": true
     }
   ]
 }

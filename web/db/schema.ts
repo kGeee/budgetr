@@ -1038,3 +1038,35 @@ export type ExchangeRate = typeof exchangeRates.$inferSelect;
 export type AppSetting = typeof appSettings.$inferSelect;
 export type Dashboard = typeof dashboards.$inferSelect;
 export type DashboardWidget = typeof dashboardWidgets.$inferSelect;
+
+/**
+ * Intraday dealer-gamma snapshots for the Gamma desk. One row per
+ * (ticker, scope, five-minute bucket): the totals, the three chart levels and
+ * the banded per-strike ladder as JSON. The chain itself is never stored, so
+ * the net-gamma-today line and the 15m / 1h change columns come from here.
+ * `date` is the New York session date; rows are pruned after a few sessions.
+ */
+export const gammaSnapshots = sqliteTable(
+  "gamma_snapshots",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    ticker: text("ticker").notNull(), // underlying, uppercased
+    scope: text("scope").notNull(), // 0dte | week | all
+    date: text("date").notNull(), // YYYY-MM-DD, New York
+    bucket: integer("bucket").notNull(), // epoch ms floored to 5 minutes
+    spot: real("spot").notNull(),
+    callGex: real("call_gex").notNull(),
+    putGex: real("put_gex").notNull(),
+    netGex: real("net_gex").notNull(),
+    callWall: real("call_wall"),
+    putWall: real("put_wall"),
+    flip: real("flip"),
+    expiries: text("expiries").notNull(), // JSON string[]
+    ladder: text("ladder").notNull(), // JSON GammaRow[]
+    capturedAt: integer("captured_at", { mode: "timestamp" }).notNull(),
+  },
+  (t) => [
+    uniqueIndex("gamma_snap_key_idx").on(t.ticker, t.scope, t.bucket),
+    index("gamma_snap_day_idx").on(t.ticker, t.scope, t.date),
+  ],
+);

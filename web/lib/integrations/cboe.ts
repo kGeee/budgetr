@@ -50,11 +50,13 @@ function n(x: unknown): number | null {
  * Fetch the full CBOE option chain for `underlying`. When `expiries`
  * (YYYY-MM-DD) are given, only those expirations are kept — the delayed feed
  * lists thousands of contracts, and trimming to the expiries we actually hold
- * keeps the payload (and the RSC serialization) small. Returns null on failure.
+ * keeps the payload (and the RSC serialization) small. `revalidate` is the Data
+ * Cache lifetime in seconds. Returns null on failure.
  */
 export async function getCboeOptionChain(
   underlying: string,
   expiries: string[] = [],
+  revalidate = 1800,
 ): Promise<OptionChain | null> {
   const sym = underlying.trim().toUpperCase();
   const url = `https://cdn.cboe.com/api/global/delayed_quotes/options/${encodeURIComponent(sym)}.json`;
@@ -63,7 +65,7 @@ export async function getCboeOptionChain(
   try {
     const res = await fetch(url, {
       headers: { "User-Agent": "Mozilla/5.0" },
-      next: { revalidate: 1800 }, // 30m
+      next: { revalidate }, // 30m unless the caller needs it fresher
     });
     if (!res.ok) return null;
     const j = (await res.json()) as CboeResponse;

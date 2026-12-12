@@ -1627,6 +1627,7 @@ struct CompanionHoldingsView: View {
     @EnvironmentObject private var companion: CompanionStore
     @EnvironmentObject private var live: LiveQuotes
     @State private var openSymbol: String?
+    @State private var openGamma: String?
 
     var body: some View {
         // Values follow live quotes between syncs; positions the Mac sent no
@@ -1639,11 +1640,13 @@ struct CompanionHoldingsView: View {
                 if s.positions.isEmpty && s.investments == nil {
                     EmptyState(symbol: "chart.line.uptrend.xyaxis", title: "No holdings", message: "Investment accounts linked on your Mac show up here.")
                         .rise(0)
+                    gammaEntries(s).rise(1)
                 } else {
                     header(s, book: book).rise(0)
                     if !s.positions.isEmpty { positions(s).rise(1) }
                     movers(s).rise(2)
-                    if let inv = s.investments, !inv.sectors.isEmpty { sectors(inv, colors: sectorColors(s)).rise(3) }
+                    gammaEntries(s).rise(3)
+                    if let inv = s.investments, !inv.sectors.isEmpty { sectors(inv, colors: sectorColors(s)).rise(4) }
                     Text("Read-only. Cost basis and lots stay on your Mac.")
                         .font(F.body(12)).foregroundStyle(T.muted).frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -1659,6 +1662,22 @@ struct CompanionHoldingsView: View {
         .navigationDestination(item: $openSymbol) { symbol in
             if let s = companion.summary, let p = s.positions.first(where: { $0.symbol == symbol }) {
                 PositionDetailView(position: p, summary: s)
+            }
+        }
+        .navigationDestination(item: $openGamma) { ticker in
+            if let g = companion.summary?.gamma?.first(where: { $0.ticker == ticker }) {
+                CompanionGammaView(gamma: g)
+            }
+        }
+    }
+
+    /// The way into the gamma screens; absent until the Mac has recorded one.
+    @ViewBuilder
+    private func gammaEntries(_ s: Summary) -> some View {
+        if let gamma = s.gamma, !gamma.isEmpty {
+            GammaEntries(gamma: gamma) { ticker in
+                Haptics.tap()
+                openGamma = ticker
             }
         }
     }

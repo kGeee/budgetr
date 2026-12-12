@@ -16,7 +16,7 @@ import {
  * /investments (Holdings · Allocation · Income & gains) and, only with the
  * Trading desk switched on, the desk's Markets · Options · Fundamentals. It's
  * rendered by `investments/layout.tsx` plus the two desk pages outside that
- * layout. `OptionsToolTabs` names the three tools inside the Options desk, and
+ * layout. `OptionsToolTabs` names the four tools inside the Options desk, and
  * `SubTabs` is the same pill row for a tool's own modes (Chain › Vol › LEAPS).
  *
  * Everything takes the desk flag as a prop: it's a server-side setting and this
@@ -129,10 +129,11 @@ export function InvestmentsTabs({ tradingDesk }: { tradingDesk: boolean }) {
   );
 }
 
-/** Tools of the Options desk. `carriesTicker` marks the symbol-scoped one. */
+/** Tools of the Options desk. `carriesTicker` marks the symbol-scoped ones. */
 const TOOLS: (Tab & { carriesTicker?: boolean })[] = [
   { key: "/investments/options", href: "/investments/options", label: "Positions" },
   { key: "/investments/options/chain", href: "/investments/options/chain", label: "Chain", carriesTicker: true },
+  { key: "/investments/options/gamma", href: "/investments/options/gamma", label: "Gamma", carriesTicker: true },
   { key: "/investments/options/wheel", href: "/investments/options/wheel", label: "Wheel" },
 ];
 

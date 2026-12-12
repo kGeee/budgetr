@@ -123,6 +123,23 @@ CREATE TABLE "fire_settings" (
 	"target_retirement_age" integer,
 	"updated_at" integer NOT NULL
 );
+CREATE TABLE "gamma_snapshots" (
+	"id" integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	"ticker" text NOT NULL,
+	"scope" text NOT NULL,
+	"date" text NOT NULL,
+	"bucket" integer NOT NULL,
+	"spot" real NOT NULL,
+	"call_gex" real NOT NULL,
+	"put_gex" real NOT NULL,
+	"net_gex" real NOT NULL,
+	"call_wall" real,
+	"put_wall" real,
+	"flip" real,
+	"expiries" text NOT NULL,
+	"ladder" text NOT NULL,
+	"captured_at" integer NOT NULL
+);
 CREATE TABLE "holding_cost_basis_overrides" (
 	"holding_id" text PRIMARY KEY NOT NULL,
 	"total_cost" real,
@@ -437,6 +454,8 @@ CREATE INDEX "dashboard_widgets_dash_idx" ON "dashboard_widgets" ("dashboard_id"
 CREATE UNIQUE INDEX "dismissed_alert_key_idx" ON "dismissed_alerts" ("alert_key");
 CREATE UNIQUE INDEX "expense_shares_pair_idx" ON "expense_shares" ("shared_expense_id","person_id");
 CREATE INDEX "expense_shares_person_idx" ON "expense_shares" ("person_id");
+CREATE INDEX "gamma_snap_day_idx" ON "gamma_snapshots" ("ticker","scope","date");
+CREATE UNIQUE INDEX "gamma_snap_key_idx" ON "gamma_snapshots" ("ticker","scope","bucket");
 CREATE INDEX "holdings_account_idx" ON "holdings" ("account_id");
 CREATE INDEX "invtx_account_idx" ON "investment_transactions" ("account_id");
 CREATE INDEX "invtx_batch_idx" ON "investment_transactions" ("import_batch_id");

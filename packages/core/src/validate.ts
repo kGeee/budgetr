@@ -18,6 +18,10 @@ import {
   type OutboxBatch,
   type Summary,
   MAX_RECEIPT_BYTES,
+  MAX_GAMMA,
+  MAX_GAMMA_EXPIRIES,
+  MAX_GAMMA_POINTS,
+  MAX_GAMMA_ROWS,
   MAX_RECAPS,
   MAX_RECAP_MONTHS,
   MAX_RECAP_POINTS,
@@ -123,6 +127,39 @@ function validatePoint(x: unknown, path: string): void {
   req(isRecord(x), path, 'must be an object');
   reqInt(x.d, `${path}.d`);
   reqInt(x.cents, `${path}.cents`);
+}
+
+function validateGamma(g: unknown, path: string): void {
+  req(isRecord(g), path, 'must be an object');
+  reqStr(g.ticker, `${path}.ticker`);
+  reqInt(g.asOf, `${path}.asOf`);
+  reqArr(g.expiries, `${path}.expiries`);
+  req(g.expiries.length <= MAX_GAMMA_EXPIRIES, `${path}.expiries`, `at most ${MAX_GAMMA_EXPIRIES}`);
+  g.expiries.forEach((e, i) => reqStr(e, `${path}.expiries[${i}]`));
+  for (const k of ['spot', 'call', 'put', 'net'] as const) reqInt(g[k], `${path}.${k}`);
+  for (const k of ['callWall', 'putWall', 'flip'] as const) {
+    if (g[k] !== undefined) reqInt(g[k], `${path}.${k}`);
+  }
+  reqArr(g.rows, `${path}.rows`);
+  req(g.rows.length <= MAX_GAMMA_ROWS, `${path}.rows`, `at most ${MAX_GAMMA_ROWS}`);
+  let lastStrike = -Infinity;
+  g.rows.forEach((r, i) => {
+    const rp = `${path}.rows[${i}]`;
+    req(isRecord(r), rp, 'must be an object');
+    for (const k of ['strike', 'call', 'put', 'net'] as const) reqInt(r[k], `${rp}.${k}`);
+    req((r.strike as number) > lastStrike, `${rp}.strike`, 'strikes must ascend');
+    lastStrike = r.strike as number;
+  });
+  reqArr(g.session, `${path}.session`);
+  req(g.session.length <= MAX_GAMMA_POINTS, `${path}.session`, `at most ${MAX_GAMMA_POINTS}`);
+  let lastT = -Infinity;
+  g.session.forEach((p, i) => {
+    const pp = `${path}.session[${i}]`;
+    req(isRecord(p), pp, 'must be an object');
+    for (const k of ['t', 'net', 'spot'] as const) reqInt(p[k], `${pp}.${k}`);
+    req((p.t as number) > lastT, `${pp}.t`, 'points must ascend');
+    lastT = p.t as number;
+  });
 }
 
 function validateRecap(r: unknown, path: string): void {
@@ -379,6 +416,12 @@ export function assertValidSummary(s: unknown): asserts s is Summary {
     reqArr(s.recaps, '$.recaps');
     req(s.recaps.length <= MAX_RECAPS, '$.recaps', `at most ${MAX_RECAPS}`);
     s.recaps.forEach((r, i) => validateRecap(r, `$.recaps[${i}]`));
+  }
+
+  if (s.gamma !== undefined) {
+    reqArr(s.gamma, '$.gamma');
+    req(s.gamma.length <= MAX_GAMMA, '$.gamma', `at most ${MAX_GAMMA}`);
+    s.gamma.forEach((g, i) => validateGamma(g, `$.gamma[${i}]`));
   }
 
   if (s.scans !== undefined) {
