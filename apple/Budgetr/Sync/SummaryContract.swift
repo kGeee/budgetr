@@ -110,6 +110,89 @@ struct Summary: Codable, Equatable {
     /// Year / quarter recaps, newest first. Every figure is the Mac's; nil from
     /// a Mac that predates the field.
     var recaps: [Recap]? = nil
+    /// Dealer gamma for the nearest expiry of the symbols last opened on the
+    /// Mac's Gamma desk, newest first. Market-wide figures only; nil from a Mac
+    /// that predates the field or never opened the desk.
+    var gamma: [Gamma]? = nil
+
+    /// One symbol's nearest-expiry gamma. Prices are cents; gamma figures are
+    /// whole dollars of dealer exposure per 1% move (calls +, puts −).
+    struct Gamma: Codable, Equatable, Identifiable {
+        var id: String { ticker }
+        let ticker: String
+        /// Unix seconds of the snapshot the Mac read this from.
+        let asOf: Int
+        /// YYYY-MM-DD.
+        let expiries: [String]
+        let spot: Int
+        let call: Int
+        let put: Int
+        let net: Int
+        let callWall: Int?
+        let putWall: Int?
+        let flip: Int?
+        /// Ascending by strike, centred on spot.
+        let rows: [Strike]
+        /// Net through the session, ascending.
+        let session: [Point]
+
+        struct Strike: Codable, Equatable, Identifiable {
+            var id: Int { strike }
+            let strike: Int
+            let call: Int
+            let put: Int
+            let net: Int
+        }
+
+        struct Point: Codable, Equatable {
+            let t: Int
+            let net: Int
+            let spot: Int
+        }
+
+        /// A snapshot older than this is shown as a record, not as the market.
+        static let staleAfter = 20 * 60
+
+        func isStale(now: Int) -> Bool { now - asOf > Self.staleAfter }
+
+        /// The largest single call or put figure on the ladder: the bars' scale.
+        var peak: Int { rows.map { max(abs($0.call), abs($0.put)) }.max() ?? 0 }
+
+        /// 1_240_000_000 → "$1.24B". Magnitude only; the caller adds a sign.
+        static func compact(_ dollars: Int) -> String {
+            let v = Double(abs(dollars))
+            func fmt(_ x: Double, _ unit: String) -> String {
+                let digits = x >= 100 ? 0 : x >= 10 ? 1 : 2
+                return "$" + String(format: "%.\(digits)f", x) + unit
+            }
+            if v >= 1e9 { return fmt(v / 1e9, "B") }
+            if v >= 1e6 { return fmt(v / 1e6, "M") }
+            if v >= 1e3 { return fmt(v / 1e3, "K") }
+            return "$" + String(Int(v))
+        }
+
+        static func signed(_ dollars: Int) -> String {
+            (dollars > 0 ? "+" : dollars < 0 ? "−" : "") + compact(dollars)
+        }
+
+        /// 685037 → "6,850.37"; a whole-dollar strike drops the cents.
+        static func price(_ cents: Int) -> String {
+            let f = NumberFormatter()
+            f.numberStyle = .decimal
+            f.locale = Locale(identifier: "en_US")
+            let whole = cents % 100 == 0
+            f.minimumFractionDigits = whole ? 0 : 2
+            f.maximumFractionDigits = whole ? 0 : 2
+            return f.string(from: NSNumber(value: Double(cents) / 100)) ?? "\(cents / 100)"
+        }
+
+        /// How far a level sits from spot: "0.72% above".
+        func distance(to level: Int) -> String {
+            guard spot > 0, level != spot else { return "at spot" }
+            let pct = abs(Double(level - spot)) / Double(spot) * 100
+            return String(format: "%.2f%%", pct) + (level > spot ? " above" : " below")
+        }
+    }
 
     /// One period "in review". Percentages travel as basis points.
     struct Recap: Codable, Equatable, Identifiable {
