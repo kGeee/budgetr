@@ -347,7 +347,7 @@ struct PersonAvatar: View {
             // Two letters don't fit an avatar small enough to stack.
             Text(Self.initials(name, limit: size < 28 ? 1 : 2))
                 .font(F.semibold(size * 0.34))
-                .foregroundStyle(T.ink)
+                .foregroundStyle(T.onTint)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .padding(.horizontal, 2)
@@ -365,7 +365,7 @@ struct PersonTag: View {
     var body: some View {
         Text(text)
             .font(F.semibold(10))
-            .foregroundStyle(T.ink)
+            .foregroundStyle(T.onTint)
             .lineLimit(1)
             .padding(.horizontal, 5)
             .frame(minWidth: 26, minHeight: 22)

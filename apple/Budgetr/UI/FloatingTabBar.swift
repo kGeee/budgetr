@@ -34,9 +34,8 @@ struct FloatingTabBar<Tab: Hashable>: View {
                 .fill(.ultraThinMaterial)
                 .overlay(Capsule().fill(T.panel.opacity(0.78)))
                 .overlay(Capsule().strokeBorder(T.lineStrong, lineWidth: 0.75))
-                .shadow(color: .black.opacity(0.55), radius: 22, x: 0, y: 12)
+                .shadow(color: T.shadow, radius: 22, x: 0, y: 12)
         }
-        .environment(\.colorScheme, .dark)
     }
 
     private func button(_ item: Item) -> some View {

@@ -1903,6 +1903,8 @@ struct CompanionSettingsView: View {
                 ModeSwitchCard().rise(0)
             }
 
+            AppearanceSection().rise(1)
+
             VStack(alignment: .leading, spacing: 8) {
                 SectionHeader(title: "Sync")
                 Card(padding: 0) {

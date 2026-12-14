@@ -80,6 +80,7 @@ struct AppShell: View {
     @StateObject private var live = LiveQuotes()
     @StateObject private var connect = ConnectModel(manager: BankRegistration.manager)
     @AppStorage(SampleData.flagKey) private var sampleLoaded = false
+    @AppStorage(Appearance.key) private var appearance: Appearance = .system
     /// The first-run SimpleFIN flow's saved step. The first sync fills the
     /// ledger while the flow is still on screen; it stays up until the user
     /// finishes or backs out of it (`OnboardingProgress.holdsShell`).
@@ -118,7 +119,7 @@ struct AppShell: View {
             // through the environment; route it to the one importer AppModel owns.
             .environment(\.triggerImport, { app.showingImporter = true })
             .tint(T.jade)
-            .preferredColorScheme(.dark)
+            .preferredColorScheme(appearance.scheme)
             .fileImporter(isPresented: $app.showingImporter, allowedContentTypes: [Self.ledgerType]) { result in
                 app.importLedger(result, context: context)
             }

@@ -224,10 +224,13 @@ extension View {
     }
 }
 
-/// The dark sheet chrome every modal shares: panel background, a generous
+/// The sheet chrome every modal shares: panel background, a generous
 /// continuous corner, a visible grabber, and a thud as it lands.
 struct BSheet: ViewModifier {
     var detents: Set<PresentationDetent> = [.medium, .large]
+    // A sheet is its own presentation, so it takes the appearance choice itself
+    // rather than trusting it to arrive from the screen underneath.
+    @AppStorage(Appearance.key) private var appearance: Appearance = .system
 
     func body(content: Content) -> some View {
         content
@@ -235,7 +238,7 @@ struct BSheet: ViewModifier {
             .presentationDragIndicator(.visible)
             .presentationCornerRadius(28)
             .presentationBackground(T.panel)
-            .preferredColorScheme(.dark)
+            .preferredColorScheme(appearance.scheme)
             .onAppear { Haptics.thud() }
     }
 }

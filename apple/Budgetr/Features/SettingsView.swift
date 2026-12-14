@@ -53,6 +53,8 @@ struct SettingsView: View {
                 .rise(0)
             }
 
+            AppearanceSection().rise(0)
+
             group("Data") {
                 row("Ledger", "tray.full", value: transactions.isEmpty ? "empty" : "\(transactions.count) transactions")
                 action("Import budgetr.db…", "square.and.arrow.down") {

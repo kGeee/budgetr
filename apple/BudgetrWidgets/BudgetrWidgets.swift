@@ -53,25 +53,33 @@ let placeholderPayload = WidgetPayload(
 // ── Theme (Private Ledger, hex-matched to the app) ───────────────────
 
 extension Color {
-    init(hex: UInt32) {
-        self.init(
-            .sRGB,
-            red: Double((hex >> 16) & 0xFF) / 255,
-            green: Double((hex >> 8) & 0xFF) / 255,
-            blue: Double(hex & 0xFF) / 255
-        )
+    /// A light/dark pair, resolved by the widget's own colour scheme. Widgets
+    /// follow the device's appearance; the app's own Light/Dark choice in More
+    /// can't reach them, because WidgetKit draws them outside the app.
+    ///
+    /// The values are the app's (`Budgetr/Support/Theme.swift`): the extension
+    /// doesn't compile that file, so a change there has to be repeated here.
+    init(light: UInt32, dark: UInt32) {
+        func ui(_ hex: UInt32) -> UIColor {
+            let r = CGFloat((hex >> 16) & 0xFF) / 255
+            let g = CGFloat((hex >> 8) & 0xFF) / 255
+            let b = CGFloat(hex & 0xFF) / 255
+            return UIColor(red: r, green: g, blue: b, alpha: 1)
+        }
+        let l = ui(light), d = ui(dark)
+        self.init(uiColor: UIColor { $0.userInterfaceStyle == .dark ? d : l })
     }
-    static let ink = Color(hex: 0x080B0A)
-    static let panel = Color(hex: 0x131A18)
-    static let paper = Color(hex: 0xECE7DA)
-    static let mutedInk = Color(hex: 0x8B948C)
-    static let jade = Color(hex: 0x6FE3A6)
-    static let brass = Color(hex: 0xCBB07C)
-    static let coral = Color(hex: 0xF0897B)
-    static let hairline = Color(hex: 0x2B3531)
-    static let blue = Color(hex: 0x7FB2E0)
-    static let lilac = Color(hex: 0xB59CE0)
-    static let teal = Color(hex: 0x5FC9C0)
+    static let ink = Color(light: 0xF3F0E8, dark: 0x080B0A)
+    static let panel = Color(light: 0xFBF9F3, dark: 0x131A18)
+    static let paper = Color(light: 0x1B2320, dark: 0xECE7DA)
+    static let mutedInk = Color(light: 0x5C655D, dark: 0x8B948C)
+    static let jade = Color(light: 0x1F9D68, dark: 0x6FE3A6)
+    static let brass = Color(light: 0x977C39, dark: 0xCBB07C)
+    static let coral = Color(light: 0xCF5747, dark: 0xF0897B)
+    static let hairline = Color(light: 0xDDD7C8, dark: 0x2B3531)
+    static let blue = Color(light: 0x3F7FBF, dark: 0x7FB2E0)
+    static let lilac = Color(light: 0x7D5FC0, dark: 0xB59CE0)
+    static let teal = Color(light: 0x2A968C, dark: 0x5FC9C0)
 
     /// Categorical ramp, by rank — the desktop's PIE_COLORS, reordered so the
     /// biggest slice lands on jade and the runner-up on coral.

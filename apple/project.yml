@@ -89,8 +89,8 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Budgetr
         INFOPLIST_KEY_LSApplicationCategoryType: "public.app-category.finance"
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
-        # The app is dark by design; launch and system chrome agree with it.
-        INFOPLIST_KEY_UIUserInterfaceStyle: Dark
+        # No UIUserInterfaceStyle: the app follows the device's light or dark
+        # setting unless the user picks one in More > Appearance.
         INFOPLIST_KEY_NSCameraUsageDescription: "budgetr uses the camera to scan your Mac's pairing code and to photograph receipts for splitting a bill. Photos are read on this iPhone and not uploaded."
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait"
         # iPad multitasking requires all four; App Store validation rejects fewer.

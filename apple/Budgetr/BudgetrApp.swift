@@ -51,8 +51,9 @@ struct BudgetrApp: App {
     /// app's faces (pushed screens, sheets), and search fields and pickers
     /// tinted to match, so nothing on screen falls back to San Francisco blue.
     private static func styleSystemChrome() {
-        let paper = UIColor(red: 0xEC / 255, green: 0xE7 / 255, blue: 0xDA / 255, alpha: 1)
-        let jade = UIColor(red: 0x6F / 255, green: 0xE3 / 255, blue: 0xA6 / 255, alpha: 1)
+        // Dynamic, so the bars follow light and dark along with everything else.
+        let paper = UIColor(T.paper)
+        let jade = UIColor(T.jade)
 
         let bar = UINavigationBarAppearance()
         bar.configureWithTransparentBackground()
@@ -72,9 +73,9 @@ struct BudgetrApp: App {
 
         let scrolled = bar.copy()
         scrolled.configureWithDefaultBackground()
-        scrolled.backgroundEffect = UIBlurEffect(style: .systemUltraThinMaterialDark)
-        scrolled.backgroundColor = UIColor(red: 0x08 / 255, green: 0x0B / 255, blue: 0x0A / 255, alpha: 0.55)
-        scrolled.shadowColor = UIColor(red: 0x2B / 255, green: 0x35 / 255, blue: 0x31 / 255, alpha: 1)
+        scrolled.backgroundEffect = UIBlurEffect(style: .systemUltraThinMaterial)
+        scrolled.backgroundColor = UIColor(T.ink).withAlphaComponent(0.55)
+        scrolled.shadowColor = UIColor(T.line)
         if let title = UIFont(name: "HankenGrotesk-SemiBold", size: 16) {
             scrolled.titleTextAttributes = [.font: title, .foregroundColor: paper]
         }

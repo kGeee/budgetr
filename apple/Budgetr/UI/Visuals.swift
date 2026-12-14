@@ -121,7 +121,7 @@ struct MerchantAvatar: View {
 
     private var hue: Color {
         if inflow { return T.jade }
-        let palette = [T.brass, T.blue, Color(hex: 0xB59CE0), Color(hex: 0x5FC9C0), Color(hex: 0xE0C36F), Color(hex: 0xE08FB8), Color(hex: 0x9AD17F)]
+        let palette = [T.brass, T.blue, T.lilac, T.teal, T.gold, T.rose, T.leaf]
         let h = name.unicodeScalars.reduce(UInt32(7)) { ($0 &* 31) &+ $1.value }
         return palette[Int(h % UInt32(palette.count))]
     }
@@ -383,7 +383,7 @@ struct Shimmer: ViewModifier {
             .overlay {
                 if !reduceMotion {
                     GeometryReader { geo in
-                        LinearGradient(colors: [.clear, Color.white.opacity(0.07), .clear], startPoint: .leading, endPoint: .trailing)
+                        LinearGradient(colors: [.clear, T.sheen, .clear], startPoint: .leading, endPoint: .trailing)
                             .frame(width: geo.size.width * 0.6)
                             .offset(x: phase * geo.size.width * 1.4)
                     }
@@ -413,6 +413,20 @@ struct SkeletonBlock: View {
             .fill(T.panel2)
             .frame(width: width, height: height)
             .frame(maxWidth: width == nil ? .infinity : nil, alignment: .leading)
+    }
+}
+
+// ── Appearance ───────────────────────────────────────────────────────
+
+/// Light, dark, or follow the device. One control, shown on every More screen.
+struct AppearanceSection: View {
+    @AppStorage(Appearance.key) private var appearance: Appearance = .system
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionHeader(title: "Appearance")
+            Segmented(options: Appearance.allCases.map { (label: $0.title, value: $0) }, selection: $appearance)
+        }
     }
 }
 
