@@ -202,12 +202,19 @@ private struct BareToolbarItem<Label: View>: ToolbarContent {
     @ViewBuilder let label: Label
 
     var body: some ToolbarContent {
+        // `sharedBackgroundVisibility` only exists in the iOS 26 SDK. `#available`
+        // is a run-time check, so an older Xcode (CI's macos-15 image) still has
+        // to compile the call and can't; the compiler check keeps it out of sight.
+        #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
             ToolbarItem(placement: placement) { label }
                 .sharedBackgroundVisibility(.hidden)
         } else {
             ToolbarItem(placement: placement) { label }
         }
+        #else
+        ToolbarItem(placement: placement) { label }
+        #endif
     }
 }
 #endif
