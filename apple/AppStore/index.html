@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>budgetr — App Store Connect listing</title>
+<style>
+  :root { --ink:#0a0f0d; --panel:#121a17; --line:#24302b; --paper:#ece6da; --muted:#93a099; --gold:#c9ad73; --jade:#6fe3a5; --coral:#f0806e; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--ink); color:var(--paper); font:15px/1.55 -apple-system, "Helvetica Neue", sans-serif; }
+  main { max-width: 920px; margin: 0 auto; padding: 48px 24px 96px; }
+  h1 { font: 600 38px/1.1 Georgia, serif; margin: 6px 0 10px; }
+  h2 { font: 600 24px/1.2 Georgia, serif; margin: 56px 0 6px; padding-top: 22px; border-top: 1px solid var(--line); }
+  h3 { font-size: 15px; margin: 22px 0 6px; }
+  p { margin: 8px 0; } .muted, small { color: var(--muted); }
+  .eyebrow { color: var(--gold); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; }
+  code { font: 13px ui-monospace, Menlo, monospace; background: var(--panel); padding: 1px 5px; border-radius: 4px; }
+  a { color: var(--jade); }
+  .field { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 12px 0; }
+  .field header { display:flex; align-items:center; gap:10px; margin-bottom: 8px; }
+  .field header b { flex:1; }
+  .count { font: 12px ui-monospace, Menlo, monospace; color: var(--muted); }
+  .count.over { color: var(--coral); }
+  .field pre { margin:0; white-space: pre-wrap; font: 14px/1.5 -apple-system, sans-serif; color: var(--paper); }
+  button { background: transparent; color: var(--jade); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-size: 12px; cursor: pointer; }
+  button:hover { border-color: var(--jade); }
+  table { width:100%; border-collapse: collapse; margin: 10px 0; }
+  th, td { text-align:left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
+  td:first-child { white-space: nowrap; color: var(--muted); }
+  .need { border-left: 3px solid var(--coral); background: var(--panel); padding: 12px 16px; border-radius: 0 10px 10px 0; margin: 12px 0; }
+  .ok { color: var(--jade); } .warn { color: var(--gold); } .bad { color: var(--coral); }
+  .shots { display:grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 12px 0; }
+  .shots img { width:100%; border-radius: 10px; border: 1px solid var(--line); display:block; }
+  .shots figure { margin:0; } .shots figcaption { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .icon { display:flex; gap:18px; align-items:center; }
+  .icon img { width: 120px; height:120px; border-radius: 27px; }
+  ol.steps { padding-left: 20px; } ol.steps li { margin: 8px 0; }
+  label.check { display:flex; gap:10px; padding: 7px 0; border-bottom: 1px solid var(--line); cursor:pointer; }
+  label.check input { margin-top: 4px; accent-color: var(--jade); }
+  label.check:has(input:checked) span { color: var(--muted); text-decoration: line-through; }
+</style>
+</head>
+<body>
+<main>
+  <p class="eyebrow">App Store Connect · iOS · dev.budgetr.ios</p>
+  <h1>budgetr listing package</h1>
+  <p class="muted">Everything the App Store Connect version page asks for, for version 1.1.0 of the native iPhone and iPad app. Text fields have a Copy button and a live character count. Assets sit beside this file in <code>apple/AppStore/</code>.</p>
+
+  <div class="need">
+    <b>Four things only you can supply</b>
+    <ol>
+      <li><b>Deploy the site.</b> <code>/privacy</code> and <code>/support</code> now exist under <code>web/app/(marketing)</code> but are not live until budgetr.dev is redeployed.</li>
+      <li><b>A working support mailbox.</b> Both pages show <code>support@budgetr.dev</code> (override with <code>NEXT_PUBLIC_SUPPORT_EMAIL</code>).</li>
+      <li><b>Price.</b> The iOS app contains no purchase code, so Free is the only option that works today.</li>
+      <li><b>Review contact</b>: your name, phone and email, plus the copyright holder's legal name.</li>
+    </ol>
+  </div>
+
+  <h2>1. Assets</h2>
+  <h3>App icon</h3>
+  <div class="icon">
+    <img src="icon-1024.png" alt="budgetr icon">
+    <p><code>icon-1024.png</code> · 1024×1024, no alpha channel <span class="ok">✓</span><br>
+    <span class="muted">It is already in the asset catalog, so the icon arrives with the build. You don't upload it separately; this copy is for anywhere else that asks.</span></p>
+  </div>
+
+  <h3>iPhone 6.9" screenshots · 1320×2868 · <code>screenshots/iphone-6.9/</code></h3>
+  <div class="shots">
+    <figure><img src="screenshots/iphone-6.9/iphone-01-today.png"><figcaption>1 · Today</figcaption></figure>
+    <figure><img src="screenshots/iphone-6.9/iphone-04-budgets.png"><figcaption>2 · Budgets</figcaption></figure>
+    <figure><img src="screenshots/iphone-6.9/iphone-02-activity.png"><figcaption>3 · Activity</figcaption></figure>
+    <figure><img src="screenshots/iphone-6.9/iphone-03-shared.png"><figcaption>4 · Shared</figcaption></figure>
+    <figure><img src="screenshots/iphone-6.9/iphone-05-holdings.png"><figcaption>5 · Holdings</figcaption></figure>
+  </div>
+  <h3>iPad 13" screenshots · 2064×2752 · <code>screenshots/ipad-13/</code></h3>
+  <div class="shots">
+    <figure><img src="screenshots/ipad-13/ipad-01-today.png"><figcaption>1 · Today</figcaption></figure>
+    <figure><img src="screenshots/ipad-13/ipad-04-budgets.png"><figcaption>2 · Budgets</figcaption></figure>
+    <figure><img src="screenshots/ipad-13/ipad-02-activity.png"><figcaption>3 · Activity</figcaption></figure>
+    <figure><img src="screenshots/ipad-13/ipad-03-shared.png"><figcaption>4 · Shared</figcaption></figure>
+    <figure><img src="screenshots/ipad-13/ipad-05-holdings.png"><figcaption>5 · Holdings</figcaption></figure>
+  </div>
+  <p class="muted">Captured from the simulator on the app's built-in demo data (launch flag <code>-companion-demo</code>, Debug builds only), status bar set to 9:41. Upload in the order numbered above; the first three are what people see in search results. The smaller iPhone and iPad sizes are scaled from these automatically.</p>
+  <p class="muted">Things to know about them:</p>
+  <ul class="muted">
+    <li>They are plain screens with no caption or device frame. Apple accepts that.</li>
+    <li>The Today screen shows the demo's "Chase needs you to sign in again" warning in red.</li>
+    <li>Activity and Holdings say "From your Mac" because the demo is the paired mode.</li>
+    <li>The iPad shots have iPadOS's small window-resize mark in the bottom-right corner.</li>
+    <li>iPad shots are required because the target builds for iPhone and iPad (<code>TARGETED_DEVICE_FAMILY = 1,2</code>).</li>
+  </ul>
+
+  <h2>2. Version page text</h2>
+  <div id="fields"></div>
+
+  <h2>3. App information and settings</h2>
+  <table>
+    <tr><th>Field</th><th>Value</th></tr>
+    <tr><td>Bundle ID</td><td><code>dev.budgetr.ios</code> (widget extension <code>dev.budgetr.ios.widgets</code>, App Group <code>group.dev.budgetr.ios</code>)</td></tr>
+    <tr><td>Team</td><td><code>7CK43PG7GZ</code></td></tr>
+    <tr><td>Version</td><td>1.1.0 (from <code>project.yml</code>). Build number is stamped by <code>scripts/testflight.sh</code>.</td></tr>
+    <tr><td>Primary language</td><td>English (U.S.)</td></tr>
+    <tr><td>Primary category</td><td>Finance (matches <code>LSApplicationCategoryType</code>)</td></tr>
+    <tr><td>Secondary category</td><td>Productivity, or leave empty</td></tr>
+    <tr><td>Content rights</td><td>The app shows third-party content: your bank data through SimpleFIN or Plaid, and public market quotes from Yahoo Finance. Answer "Yes" and confirm you have the rights. The Yahoo Finance quotes are the part to be sure about.</td></tr>
+    <tr><td>Age rating</td><td>Every questionnaire item "None" / "No". Result: 4+. The SimpleFIN setup opens a Safari sheet to one fixed site, which is not unrestricted web access.</td></tr>
+    <tr><td>Export compliance</td><td>Already answered in the build: <code>ITSAppUsesNonExemptEncryption = false</code>. No question appears on upload.</td></tr>
+    <tr><td>Price</td><td>Free, all territories (your call). No in-app purchases to declare.</td></tr>
+    <tr><td>EU trader status</td><td>App Store Connect → Business asks whether you are a trader under the Digital Services Act. Required before the app can be sold in the EU. Your call.</td></tr>
+    <tr><td>Sign-in required</td><td>No. The app has no account system.</td></tr>
+  </table>
+
+  <h3>App Privacy ("nutrition label")</h3>
+  <p>Answer <b>"No, we do not collect data from this app"</b>. Result: <b>Data Not Collected</b>. This matches <code>Budgetr/Support/PrivacyInfo.xcprivacy</code>, which declares no tracking, no tracking domains and no collected data types.</p>
+  <p class="muted">The one thing to be sure of before you tick it: when paired with a Mac, a summary passes through your relay. The privacy manifest says it is end-to-end encrypted and the relay cannot read it. If the relay keeps anything readable (logs with identifiers, for example), that would count as collection.</p>
+
+  <h2>4. Steps in App Store Connect</h2>
+  <ol class="steps">
+    <li>Open <a href="https://appstoreconnect.apple.com/apps">appstoreconnect.apple.com/apps</a> and pick the budgetr app (the record that receives your TestFlight builds).</li>
+    <li><b>App Information</b>: set name, subtitle, categories, content rights, age rating.</li>
+    <li><b>App Privacy</b>: paste the Privacy Policy URL, then answer the data collection question as above and publish.</li>
+    <li><b>Pricing and Availability</b>: choose the price and territories.</li>
+    <li><b>iOS App → 1.1.0</b> (create the version if it isn't there): drag in the iPhone 6.9" screenshots, then switch to iPad 13" and drag those in.</li>
+    <li>Paste promotional text, description, keywords, support URL, marketing URL and copyright from section 2.</li>
+    <li><b>Build</b>: click + and select a processed build. To send a fresh one: <code>apple/scripts/testflight.sh</code>.</li>
+    <li><b>App Review Information</b>: your contact details and the review notes from section 2. Leave "Sign-in required" off.</li>
+    <li><b>Version Release</b>: pick manual release if you want to choose the day.</li>
+    <li>Add for Review → Submit.</li>
+  </ol>
+
+  <h2>5. Checklist</h2>
+  <div id="checks"></div>
+
+  <h2>6. Draft privacy policy</h2>
+  <p class="muted">Written from what the app's privacy manifest and its Data &amp; privacy screen state. Read it against the real behaviour before publishing, fill in the contact line, and host it at the URL you give Apple.</p>
+  <div id="policy"></div>
+</main>
+
+<script>
+const FIELDS = [
+  { name: "Name", max: 30, text: "Budgetr", note: "If the name is taken on the store, a fallback: \"Budgetr: Budgets & Net Worth\" (28)." },
+  { name: "Subtitle", max: 30, text: "Private budgets and net worth" },
+  { name: "Promotional text", max: 170, text: "See what's left to spend this month, whether you're on pace, and where it went. Your bank data stays on your iPhone: no budgetr account, no ads, no tracking.", note: "Can be changed any time without a new review." },
+  { name: "Keywords", max: 100, text: "budget,spending,expense tracker,net worth,money,finance,bills,split,investments,simplefin,plaid" },
+  { name: "Description", max: 4000, text:
+`budgetr starts with one number: what's left to spend this month. Then it tells you whether you're on pace to finish under budget, while there is still time to do something about it.
+
+YOUR DATA STAYS ON YOUR IPHONE
+• Bank data travels from your bank service straight to this device. There is no budgetr server in between and no budgetr account to create.
+• No ads, no analytics, no tracking.
+• Bank access keys are kept in this iPhone's Keychain and are not synced to iCloud.
+• One button disconnects every bank and erases everything.
+
+BUDGETS THAT KNOW WHAT DAY IT IS
+• Left to spend, a per-day figure, and a pace line for the month.
+• Fixed bills such as rent are detected and kept apart, so one large charge doesn't make the month look blown on the 1st.
+• Every category shows whether it is on track, ahead of pace or over.
+
+EVERY TRANSACTION IN ONE PLACE
+• Filter by spending, income, transfers and pending charges.
+• Correct a category once and budgetr learns from it.
+• Recurring bills are spotted from your history, so you can see what is coming.
+
+SPLIT BILLS
+• Photograph a receipt and split it by item or evenly. The photo is read on your phone and is not uploaded.
+• See who owes you and open a Venmo request for their share.
+• When a payback arrives, budgetr offers to match it to the bill.
+
+NET WORTH AND INVESTMENTS
+• Net worth across your accounts.
+• Holdings, allocation and today's move, with live quotes.
+
+WIDGETS
+• Home Screen and Lock Screen widgets keep the month's numbers a glance away.
+
+HOW BANKS CONNECT
+budgetr does not sell bank connections. You choose one:
+• SimpleFIN Bridge, a separate paid service you subscribe to directly.
+• Plaid, using your own developer keys.
+• Pairing with budgetr on your Mac, which shows the same numbers here, end-to-end encrypted.
+
+You can also look around with sample data before connecting anything.` },
+  { name: "What's New in This Version", max: 4000, text:
+`• Home Screen and Lock Screen widgets.
+• Connect a bank directly on iPhone, no Mac needed.
+• Fixed bills such as rent are detected automatically and kept out of the pace line.`, note: "Not shown for the very first App Store version; the field only appears on updates." },
+  { name: "Support URL", max: 255, text: "https://budgetr.dev/support", note: "The page is in web/app/(marketing) but is not deployed yet. Check it loads on budgetr.dev before you submit." },
+  { name: "Marketing URL (optional)", max: 255, text: "https://budgetr.dev" },
+  { name: "Privacy Policy URL", max: 255, text: "https://budgetr.dev/privacy", note: "The page is in web/app/(marketing) but is not deployed yet. Check it loads on budgetr.dev before you submit." },
+  { name: "Copyright", max: 200, text: "2026 YOUR LEGAL NAME", note: "Replace with the person or company that owns the app. No © symbol needed." },
+  { name: "App Review notes", max: 4000, text:
+`budgetr is a personal finance app with no accounts and no sign-in, so there are no demo credentials.
+
+To see the app with data, without a bank:
+1. On the Welcome screen tap "Pair with your Mac".
+2. Tap "Look around with sample data".
+The app fills with a clearly marked sample ledger. It can be removed from Settings.
+
+The three options on the Welcome screen:
+• "Connect your bank" uses SimpleFIN Bridge (simplefin.org), a third-party bank-data service the user subscribes to directly. budgetr does not sell or resell it and takes no payment.
+• "Pair with your Mac" scans a QR code shown by the budgetr Mac app and shows the same data, end-to-end encrypted.
+• "Use Plaid instead" is for users who have their own Plaid developer keys.
+
+The camera is used to scan the Mac pairing code and to photograph receipts for bill splitting. Photos are processed on the device and not uploaded.
+
+The app does not collect data: there is no analytics, advertising or tracking, and no budgetr server holds user data.` },
+];
+
+const CHECKS = [
+  "Privacy policy page is live and its URL is pasted into App Privacy",
+  "Support page is live and its URL is on the version page",
+  "Name, subtitle, categories and age rating set in App Information",
+  "App Privacy answered and published (Data Not Collected)",
+  "Price and territories chosen",
+  "EU trader status declared under Business",
+  "5 iPhone 6.9\" screenshots uploaded",
+  "5 iPad 13\" screenshots uploaded",
+  "Promotional text, description and keywords pasted",
+  "Copyright filled in with the real owner",
+  "Build selected on the version page",
+  "Review contact and review notes filled in",
+  "Tried the sample-data path in a TestFlight build, exactly as the review notes describe it",
+  "Submitted for review",
+];
+
+const POLICY =
+`budgetr Privacy Policy
+Last updated: [DATE]
+
+budgetr for iPhone and iPad does not collect your personal data. There is no budgetr account, no analytics, no advertising and no tracking.
+
+What stays on your device
+Your accounts, transactions, categories, budgets and shared expenses are stored in a database on your device. Bank access keys (SimpleFIN access URLs, Plaid tokens and Plaid keys) are stored in the device Keychain and are not synced to iCloud.
+
+What leaves your device, and where it goes
+• Your bank service. If you connect a bank, the app talks directly to the service you chose (SimpleFIN Bridge, or Plaid with your own keys) to fetch your accounts and transactions. Those services hold your data under their own terms and privacy policies.
+• Market quotes. If you hold investments, the ticker symbols are sent to Yahoo Finance to fetch public prices.
+• Pairing with your Mac. If you pair with budgetr on a Mac, a summary of your finances passes through a relay server. It is end-to-end encrypted between your devices and the relay cannot read it.
+
+Camera
+The camera is used to scan your Mac's pairing code and to photograph receipts for splitting a bill. Photos are read on the device and are not uploaded.
+
+Deleting your data
+More → Data & privacy disconnects every bank, removes the saved keys and deletes all budgetr data from the device. To close your SimpleFIN or Plaid account, contact that service.
+
+Children
+budgetr is not directed at children under 13.
+
+Changes
+If this policy changes, the new version will be posted at this address with a new date.
+
+Contact
+[YOUR NAME OR COMPANY] · [CONTACT EMAIL]`;
+
+function block(name, text, max, note) {
+  const el = document.createElement("div"); el.className = "field";
+  const over = max && text.length > max;
+  el.innerHTML = `<header><b></b><span class="count${over ? " over" : ""}"></span><button>Copy</button></header><pre></pre>` + (note ? `<small></small>` : "");
+  el.querySelector("b").textContent = name;
+  el.querySelector(".count").textContent = max ? `${text.length} / ${max}` : `${text.length} chars`;
+  el.querySelector("pre").textContent = text;
+  if (note) el.querySelector("small").textContent = note;
+  const btn = el.querySelector("button");
+  btn.onclick = async () => { await navigator.clipboard.writeText(text); btn.textContent = "Copied"; setTimeout(() => btn.textContent = "Copy", 1200); };
+  return el;
+}
+FIELDS.forEach(f => document.getElementById("fields").append(block(f.name, f.text, f.max, f.note)));
+document.getElementById("policy").append(block("Privacy policy (draft)", POLICY, 0));
+
+const saved = JSON.parse(localStorage.getItem("budgetr-asc-checks") || "{}");
+CHECKS.forEach((c, i) => {
+  const l = document.createElement("label"); l.className = "check";
+  l.innerHTML = `<input type="checkbox"><span></span>`;
+  l.querySelector("span").textContent = c;
+  const box = l.querySelector("input"); box.checked = !!saved[i];
+  box.onchange = () => { saved[i] = box.checked; localStorage.setItem("budgetr-asc-checks", JSON.stringify(saved)); };
+  document.getElementById("checks").append(l);
+});
+</script>
+</body>
+</html>
