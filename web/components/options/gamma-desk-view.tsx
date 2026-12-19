@@ -111,7 +111,7 @@ export function GammaDeskView(props: Props) {
           {state.expiries.length === 1
             ? `Expiry ${state.expiries[0]}`
             : `${state.expiries.length} expiries`}{" "}
-          · as of {clock(asOf)} · feed delayed 15 min
+          · as of {clock(asOf)} · prices indicative
         </p>
         {!live && (
           <p className="rounded-full border border-dashed border-[var(--brass-dim)] px-3 py-1 text-xs text-[var(--brass)]">

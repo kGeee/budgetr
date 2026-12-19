@@ -1,5 +1,6 @@
 import { PageHead } from "@/components/page-head";
-import { Card } from "@/components/ui/card";
+import { ChainIssueNote } from "@/components/options/chain-issue-note";
+import { DeskNote } from "@/components/options/desk-ui";
 import { OptionsToolTabs } from "@/components/investments-tabs";
 import { TickerSwitcher } from "@/components/ticker-switcher";
 import { GammaDeskView, type HeldStrike } from "@/components/options/gamma-desk-view";
@@ -26,7 +27,7 @@ import {
 } from "@/lib/gamma-desk";
 
 export const dynamic = "force-dynamic";
-// The chain and bar fetches set their own short revalidate; let them use it.
+// The bar fetch sets its own short revalidate; let it use it.
 export const fetchCache = "default-cache";
 
 /** Shares per contract: `holdings.quantity` is share-equivalent for options. */
@@ -54,7 +55,7 @@ export default async function GammaDeskPage({
     : "0dte";
 
   const now = new Date();
-  const [chain, series] = await Promise.all([
+  const [{ chain, issue }, series] = await Promise.all([
     loadGammaChain(ticker),
     getBars(yahooSymbol(ticker), "5d", "5m"),
   ]);
@@ -92,17 +93,14 @@ export default async function GammaDeskPage({
     return (
       <div className="space-y-7">
         {head}
-        <Card className="space-y-2 p-6 text-sm text-[var(--muted)]">
-          <p className="text-[var(--paper)]">
-            No option chain with gamma and open interest came back for{" "}
-            <span className="mono">{ticker}</span>.
-          </p>
-          <p>
-            The desk reads Cboe&rsquo;s delayed chain. When that feed refuses the request there is
-            nothing to compute from, and no earlier snapshot has been recorded for this symbol to
-            fall back on. Check the symbol, or try again shortly.
-          </p>
-        </Card>
+        {issue ? (
+          <ChainIssueNote issue={issue} ticker={ticker} />
+        ) : (
+          <DeskNote>
+            A chain came back for <span className="mono text-[var(--paper)]">{ticker}</span>, but
+            without the price, gamma and open interest this desk computes from. Try again shortly.
+          </DeskNote>
+        )}
       </div>
     );
   }
@@ -135,6 +133,7 @@ export default async function GammaDeskPage({
   return (
     <div className="space-y-7">
       {head}
+      {issue && <ChainIssueNote issue={issue} ticker={ticker} />}
       <GammaDeskView
         ticker={ticker}
         scope={scope}

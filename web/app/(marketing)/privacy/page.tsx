@@ -32,7 +32,7 @@ const SECTIONS: { title: string; body: (string | string[])[] }[] = [
       "Data leaves your device only to reach a service acting on your request:",
       [
         "Your bank service. When you connect a bank, the app talks directly to the service you chose (SimpleFIN Bridge, or Plaid with your own keys) to fetch your accounts and transactions. There is no budgetr server in between. Those services hold your data under their own terms and privacy policies.",
-        "Market data. If you hold investments, ticker symbols are sent to market-data providers such as Yahoo Finance to fetch public prices. They receive the symbols, not your balances or your identity.",
+        "Market data. If you hold investments, ticker symbols are sent to market-data providers such as Yahoo Finance to fetch public prices. They receive the symbols, not your balances. If you add your own key for a provider such as Alpaca or Finnhub, requests are made under your account with that provider.",
         "Pairing an iPhone with your Mac. A summary of your finances passes through a relay server so the phone can show the same numbers. It is end-to-end encrypted between your devices, and the relay cannot read it.",
       ],
     ],

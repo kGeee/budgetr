@@ -1,13 +1,14 @@
 /**
  * Wheel-scanner data layer — assembles the scan universe, fans out option-chain
- * fetches (CBOE → Yahoo fallback, concurrency-capped and Data-Cache-friendly),
+ * fetches (concurrency-capped, and narrowed to the scan window so the whole
+ * universe fits under the provider's per-minute limit),
  * gathers next-earnings dates and IV rank, and runs the pure scanner
  * (lib/wheel-scanner.ts) over each ticker. Returns one serializable payload for
  * the /investments/options/scanner page.
  */
 
-import { getCboeOptionChain } from "@/lib/cboe";
-import { getOptionChain } from "@/lib/yahoo";
+import { loadOptionChain, loadUnderlyingPrices, type ChainIssue } from "@/lib/option-chain";
+import { marketDate } from "@/lib/quant/gamma-desk";
 import { getEarningsCalendar } from "@/lib/finnhub";
 import { getHoldings } from "@/lib/queries";
 import { parseOccSymbol } from "@/lib/options";
@@ -48,6 +49,8 @@ export type ScanResult = {
   /** Whether a Finnhub key was available for earnings flags. */
   earningsAvailable: boolean;
   asOf: string;
+  /** Why chains are missing, when no ticker returned one. */
+  issue: ChainIssue | null;
 };
 
 /** Held equity tickers + underlyings of held option contracts. */
@@ -114,12 +117,23 @@ export async function scanWheelPuts(opts: ScanOptions = {}): Promise<ScanResult>
   const earnings = await getEarningsCalendar();
   const earningsAvailable = Object.keys(earnings).length > 0;
 
+  const now = new Date();
+  const day = (offset: number) => marketDate(new Date(now.getTime() + offset * 86_400_000));
+  const spots = await loadUnderlyingPrices(universe);
   const chains = await mapLimit(universe, 8, async (ticker) => {
-    const chain = (await getCboeOptionChain(ticker, [])) ?? (await getOptionChain(ticker, []));
-    return { ticker, chain };
+    const spot = spots[ticker];
+    const { chain, issue } = await loadOptionChain(ticker, {
+      spot,
+      // A day's slack each side; scanPutsForTicker applies the exact window.
+      expiryFrom: day(criteria.dteMin - 1),
+      expiryTo: day(criteria.dteMax + 1),
+      // Covers every put in the delta band and the IV capture band below.
+      // Whole numbers keep the cache key steady while the price moves.
+      ...(spot != null ? { strikeFrom: Math.floor(spot * 0.6), strikeTo: Math.ceil(spot * 1.15) } : {}),
+    });
+    return { ticker, chain, issue };
   });
 
-  const now = new Date();
   const capture = opts.capture ?? true;
   const all: PutCandidate[] = [];
   let scanned = 0;
@@ -154,5 +168,6 @@ export async function scanWheelPuts(opts: ScanOptions = {}): Promise<ScanResult>
     criteria,
     earningsAvailable,
     asOf: now.toISOString(),
+    issue: scanned === 0 ? (chains[0]?.issue ?? null) : null,
   };
 }

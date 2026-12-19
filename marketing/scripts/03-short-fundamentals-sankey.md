@@ -17,7 +17,8 @@ reads SEC filings directly.
 So the CTA is the live demo, not the price. Cold audience, cheap next step.
 
 **Format note:** this is the template for "tool" shorts — any feature that works with
-zero setup. Same shape works for the options desk on the free CBOE chain.
+zero setup. The options desk is not one: it needs a free
+Alpaca key first.
 
 ---
 

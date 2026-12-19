@@ -1,8 +1,8 @@
+import { ChainIssueNote } from "@/components/options/chain-issue-note";
 import { FixedStrikeVolView, type VolToday } from "@/components/options/fixed-strike-vol-view";
 import { buildIvSurface, ivTermStructure, volatilitySmile } from "@/lib/option-chain-analytics";
 import type { OptionQuote } from "@/lib/yahoo";
-import { getCboeOptionChain } from "@/lib/cboe";
-import { getOptionChain } from "@/lib/yahoo";
+import { loadOptionChain } from "@/lib/option-chain";
 import { getQuotes } from "@/lib/finnhub";
 import { after } from "next/server";
 import { captureIvSnapshots, loadIvSnapshots } from "@/lib/fixed-strike-vol";
@@ -14,19 +14,22 @@ export async function VolMode({ ticker }: { ticker: string }) {
   // for the next visit rather than the current one — the surface is a 30-day
   // history, so a same-day point arriving one visit later is invisible, and
   // it's worth not making every visit wait on a few thousand-row upsert.
-  const chain = (await getCboeOptionChain(ticker, [])) ?? (await getOptionChain(ticker, []));
+  const { chain, issue } = await loadOptionChain(ticker);
   const snapshot = await getQuotes([ticker]);
   const spot = snapshot[ticker]?.price ?? null;
   const rows = loadIvSnapshots(ticker);
   if (chain) after(() => captureIvSnapshots(ticker, chain, spot));
 
   return (
-    <FixedStrikeVolView
-      ticker={ticker}
-      rows={rows}
-      spot={spot ?? chain?.underlyingPrice ?? null}
-      today={chain ? summariseToday(chain.contracts, spot ?? chain.underlyingPrice ?? null) : null}
-    />
+    <>
+      {issue && <ChainIssueNote issue={issue} ticker={ticker} />}
+      <FixedStrikeVolView
+        ticker={ticker}
+        rows={rows}
+        spot={spot ?? chain?.underlyingPrice ?? null}
+        today={chain ? summariseToday(chain.contracts, spot ?? chain.underlyingPrice ?? null) : null}
+      />
+    </>
   );
 }
 

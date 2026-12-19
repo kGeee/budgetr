@@ -10,7 +10,7 @@
 import { db } from "@/db";
 import { gammaSnapshots } from "@/db/schema";
 import { and, asc, desc, eq, lt, lte, sql } from "drizzle-orm";
-import { getCboeOptionChain } from "@/lib/cboe";
+import { loadOptionChain, type ChainResult } from "@/lib/option-chain";
 import type { OptionChain } from "@/lib/yahoo";
 import {
   GAMMA_SCOPES,
@@ -22,6 +22,7 @@ import {
 } from "@/lib/quant/gamma-desk";
 
 export * from "@/lib/quant/gamma-desk";
+export { yahooSymbol } from "@/lib/option-chain";
 
 /** Snapshot cadence. Matches the 5-minute candles the desk draws. */
 export const BUCKET_MS = 5 * 60_000;
@@ -29,24 +30,11 @@ export const BUCKET_MS = 5 * 60_000;
 const RETENTION_DAYS = 10;
 
 /**
- * Index roots are listed under a leading underscore on Cboe and a caret on
- * Yahoo. Everything else passes through.
+ * The whole chain, reused for just under one bucket rather than the usual 30
+ * minutes, so each five-minute poll gets a new one.
  */
-const INDEX_ROOTS = new Set(["SPX", "NDX", "RUT", "VIX", "XSP", "DJX", "OEX"]);
-
-export function cboeSymbol(ticker: string): string {
-  const t = ticker.trim().toUpperCase();
-  return INDEX_ROOTS.has(t) ? `_${t}` : t;
-}
-
-export function yahooSymbol(ticker: string): string {
-  const t = ticker.trim().toUpperCase();
-  return INDEX_ROOTS.has(t) ? `^${t}` : t;
-}
-
-/** The whole chain, cached for one bucket rather than the usual 30 minutes. */
-export function loadGammaChain(ticker: string): Promise<OptionChain | null> {
-  return getCboeOptionChain(cboeSymbol(ticker), [], BUCKET_MS / 1000);
+export function loadGammaChain(ticker: string): Promise<ChainResult> {
+  return loadOptionChain(ticker, { ttlMs: BUCKET_MS - 30_000, needsGreeks: true });
 }
 
 // ── snapshots ────────────────────────────────────────────────────────
@@ -232,7 +220,7 @@ function newYorkClock(now: Date): { minutes: number; weekday: boolean } {
 }
 
 const OPEN = 9 * 60 + 30;
-/** The feed runs 15 minutes behind, so the close lands at 4:15 PM. */
+/** Trades on the free feed are delayed, so allow time for the close to land. */
 const LAST_PRINT = 16 * 60 + 20;
 
 /** True while a delayed feed can still be printing this session's data. */
@@ -263,7 +251,7 @@ export function watchGamma(ticker: string): void {
       return;
     }
     try {
-      const chain = await loadGammaChain(t);
+      const { chain } = await loadGammaChain(t);
       if (chain) captureGammaSnapshot(t, chain);
     } catch {
       // A failed poll is a gap in the line, not a reason to stop recording.

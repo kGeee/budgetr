@@ -1,5 +1,5 @@
 /**
- * Runtime app configuration — Plaid + Finnhub credentials the user enters in the
+ * Runtime app configuration — Plaid, Finnhub and Alpaca credentials the user enters in the
  * onboarding wizard (or Settings), stored in the local `app_settings` KV table.
  *
  * Why this exists: `lib/plaid.ts` and `lib/finnhub.ts` used to read credentials
@@ -9,7 +9,7 @@
  * entered in the UI take effect immediately and existing self-host/dev setups
  * (which set env vars) keep working unchanged.
  *
- * Secrets (Plaid secret, Finnhub key) are encrypted at rest with the same
+ * Secrets (Plaid secret, Finnhub key, Alpaca secret) are encrypted at rest with the same
  * AES-256-GCM helper used for Plaid access tokens (`lib/crypto.ts`,
  * APP_ENCRYPTION_KEY). Reads are synchronous — better-sqlite3 is synchronous —
  * so callers stay simple. Server-only (imports the DB); never import from a
@@ -26,6 +26,8 @@ const K_PLAID_CLIENT_ID = "plaidClientId";
 const K_PLAID_SECRET = "plaidSecret";
 const K_PLAID_ENV = "plaidEnv";
 const K_FINNHUB = "finnhubApiKey";
+const K_ALPACA_KEY_ID = "alpacaKeyId";
+const K_ALPACA_SECRET = "alpacaSecret";
 const K_DEMO_MODE = "demoMode";
 const K_FIRST_RUN_DONE = "firstRunDone";
 const K_FIRST_RUN_AT = "firstRunAt";
@@ -142,6 +144,38 @@ export function getFinnhubKey(): string | null {
 export function setFinnhubKey(key: string | null): void {
   const k = key?.trim();
   writeSetting(K_FINNHUB, k ? encrypt(k) : null);
+}
+
+// ── Alpaca (option chains) ───────────────────────────────────────────────────
+
+/** Pure precedence resolver for a key pair: a complete pair from the DB, else a
+ * complete pair from env, never half of each. */
+export function resolveKeyPair(
+  dbPair: { keyId: string | null; secret: string | null },
+  envPair: { keyId?: string | null; secret?: string | null },
+): { keyId: string; secret: string } | null {
+  for (const p of [dbPair, envPair]) {
+    const keyId = p.keyId?.trim();
+    const secret = p.secret?.trim();
+    if (keyId && secret) return { keyId, secret };
+  }
+  return null;
+}
+
+/** Resolve the Alpaca key pair, or null when none is configured. */
+export function getAlpacaKeys(): { keyId: string; secret: string } | null {
+  return resolveKeyPair(
+    { keyId: readSetting(K_ALPACA_KEY_ID), secret: safeDecrypt(readSetting(K_ALPACA_SECRET)) },
+    { keyId: env("APCA_API_KEY_ID"), secret: env("APCA_API_SECRET_KEY") },
+  );
+}
+
+/** Persist (or clear, with null) the Alpaca key pair. */
+export function setAlpacaKeys(keys: { keyId: string; secret: string } | null): void {
+  // Encrypt first: if that throws, neither half is written.
+  const secret = keys ? encrypt(keys.secret.trim()) : null;
+  writeSetting(K_ALPACA_KEY_ID, keys?.keyId.trim() || null);
+  writeSetting(K_ALPACA_SECRET, secret);
 }
 
 // ── Demo mode ────────────────────────────────────────────────────────────────

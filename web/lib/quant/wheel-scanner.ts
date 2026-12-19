@@ -4,7 +4,7 @@
  * entry (limit at mid), stop (buy-to-close at N× credit), and total dollars at
  * risk (collateral minus premium). Pure: it takes an already-fetched chain plus
  * a spot, IV rank, and next-earnings date, and returns scored candidates. The
- * data fan-out (CBOE/Yahoo, quotes, earnings) lives in wheel-scanner-data.ts.
+ * data fan-out (chains, quotes, earnings) lives in wheel-scanner-data.ts.
  *
  * Conventions mirror lib/wheel.ts so a scanned candidate lines up with how a
  * live position is later reported:

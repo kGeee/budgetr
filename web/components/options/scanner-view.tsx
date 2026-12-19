@@ -14,6 +14,7 @@ import { ChevronDown, AlertTriangle } from "lucide-react";
 import { Hero, Mark } from "@/components/ui/statement";
 import { HeroLine, pill, ruled, RuledFooter, SideFigure } from "@/components/portfolio/ruled";
 import { scanVerdict } from "@/lib/investments-verdict";
+import { ChainIssueNote } from "@/components/options/chain-issue-note";
 import { PayoffDiagram } from "@/components/options/payoff-diagram";
 import { formatCurrency } from "@/lib/utils";
 import { formatOptionExpiry, formatStrike, parseOccSymbol } from "@/lib/options";
@@ -74,6 +75,7 @@ export function ScannerView({ result }: { result: ScanResult }) {
 
   return (
     <div className="space-y-9">
+      {result.issue && <ChainIssueNote issue={result.issue} />}
       <section aria-label="Scan summary">
         <HeroLine
           hero={
@@ -198,7 +200,7 @@ export function ScannerView({ result }: { result: ScanResult }) {
               Cash-secured puts, {result.criteria.dteMin}–{result.criteria.dteMax} DTE, Δ{" "}
               {result.criteria.deltaMin}–{result.criteria.deltaMax}, ≥
               {result.criteria.minAnnualizedPct}% annualized, OI ≥ {result.criteria.minOpenInterest}.
-              Prices are ~15m delayed; estimates only, not advice.
+              Prices are indicative and may be delayed; estimates only, not advice.
             </>
           }
         />

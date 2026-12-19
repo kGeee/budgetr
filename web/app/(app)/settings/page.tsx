@@ -5,6 +5,7 @@ import { SectionHead } from "@/components/ui/statement";
 import { CurrencySwitcher } from "@/components/currency-switcher";
 import { ThemeSegmented } from "@/components/theme-toggle";
 import { ReportScheduleForm } from "@/components/report-schedule-form";
+import { AlpacaKeysForm } from "@/components/alpaca-keys-form";
 import { ApiKeysForm } from "@/components/api-keys-form";
 import {
   SIMPLEFIN_CREATE_URL,
@@ -42,7 +43,7 @@ import {
 } from "@/lib/queries";
 import { getIncludePending } from "@/lib/pending";
 import { getReportSchedule } from "@/lib/actions-reports";
-import { getFinnhubKey, getPlaidConfig } from "@/lib/app-config";
+import { getAlpacaKeys, getFinnhubKey, getPlaidConfig } from "@/lib/app-config";
 import { TRIAL_DAYS, getEntitlement } from "@/lib/license";
 import { getConnectionSummary } from "@/lib/connection-health";
 import { OBF_COOKIE, hiddenFromCookie } from "@/lib/scale";
@@ -86,6 +87,8 @@ export default async function SettingsPage() {
   const displayCurrency = getDisplayCurrencySetting();
   const plaidCfg = getPlaidConfig();
   const clientIdHint = plaidCfg.clientId ? `••••${plaidCfg.clientId.slice(-4)}` : null;
+  const alpacaKeys = getAlpacaKeys();
+  const alpacaKeyIdHint = alpacaKeys ? `••••${alpacaKeys.keyId.slice(-4)}` : null;
   const entitlement = getEntitlement();
   const countPending = getIncludePending();
   const pendingSummary = getPendingSummary();
@@ -243,6 +246,34 @@ export default async function SettingsPage() {
                 clientIdHint,
               }}
             />
+            <div id="alpaca" className={SECTION}>
+              <SettingRow
+                align="start"
+                title={
+                  <>
+                    Alpaca
+                    <span className="font-normal text-[var(--muted)]"> · optional</span>
+                  </>
+                }
+                control={
+                  <div className="w-80 max-w-full">
+                    <AlpacaKeysForm keyIdHint={alpacaKeyIdHint} />
+                  </div>
+                }
+              >
+                Loads option chains for the Options desk. Create a free account at{" "}
+                <a
+                  href="https://alpaca.markets"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[var(--brass)] hover:underline"
+                >
+                  alpaca.markets
+                </a>{" "}
+                and generate a key for your paper account, which can&rsquo;t touch real money.
+                budgetr only reads market data with it.
+              </SettingRow>
+            </div>
           </section>
 
           <section id="auto-sync" className={SECTION} aria-label="Automatic sync">

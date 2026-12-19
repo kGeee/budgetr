@@ -6,8 +6,8 @@ import { buildWheelReport } from "@/lib/wheel";
 import { scanWheelPuts } from "@/lib/wheel-scanner-data";
 
 export const dynamic = "force-dynamic";
-// DB (holdings/universe) stays fresh; the scanner's CBOE/Yahoo chain fetches
-// ride the 30m Data Cache, so a scan is cheap to re-open within the window.
+// DB (holdings/universe) stays fresh; lib/option-chain.ts reuses the
+// scanner's chains for 30m, so a scan is cheap to re-open within the window.
 export const fetchCache = "default-cache";
 
 /**

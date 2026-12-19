@@ -9,7 +9,7 @@
  * just the legs you hold. It's the data layer for the per-ticker options route.
  *
  * Pure module (no DB / network) so the per-ticker view can call it client-side.
- * Everything takes the shared `OptionQuote[]` shape from the CBOE/Yahoo fetchers.
+ * Everything takes the shared `OptionQuote[]` shape from lib/option-chain.ts.
  */
 
 import { daysToExpiry } from "@/lib/options";
@@ -298,7 +298,7 @@ export type GexPoint = { strike: number; gex: number };
  * so call gamma contributes positively and put gamma negatively to net dealer
  * gamma. GEX_strike = spot² · 0.01 · Σ(γ · OI · 100 · sign). Positive total GEX
  * ⇒ dealers dampen moves (pin), negative ⇒ they amplify. Needs per-contract
- * greeks (CBOE) and OI; strikes lacking gamma contribute 0.
+ * greeks and OI; strikes lacking gamma contribute 0.
  */
 export function gammaExposureByStrike(
   contracts: OptionQuote[],

@@ -148,7 +148,7 @@ export function buildGammaShow(input: GammaShowInput): Show {
     c: "dark",
     html:
       `<div class="h sm">How to read it</div>` +
-      `<div class="s">Dollar gamma per 1% move, from a chain delayed 15 minutes. It assumes dealers are <b>short calls and long puts</b>, which is a convention and can be wrong. Not advice.</div>`,
+      `<div class="s">Dollar gamma per 1% move, from indicative prices that may be delayed. It assumes dealers are <b>short calls and long puts</b>, which is a convention and can be wrong. Not advice.</div>`,
   });
 
   return {

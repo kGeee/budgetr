@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { DEFAULT_PLAID_ENV, resolveKey, resolvePlaidConfig } from "@/lib/app-config";
+import { DEFAULT_PLAID_ENV, resolveKey, resolveKeyPair, resolvePlaidConfig } from "@/lib/app-config";
 
 // These cover the DB → env → default precedence in isolation (no database). The
 // DB read/write + encryption-at-rest paths are exercised by the onboarding e2e.
@@ -52,5 +52,16 @@ describe("resolveKey", () => {
   it("returns null when neither is set (blank env)", () => {
     expect(resolveKey(null, "   ")).toBeNull();
     expect(resolveKey(null, undefined)).toBeNull();
+  });
+});
+
+describe("resolveKeyPair", () => {
+  const none = { keyId: null, secret: null };
+  it("prefers a complete DB pair, then a complete env pair", () => {
+    expect(resolveKeyPair({ keyId: "db", secret: "s" }, { keyId: "env", secret: "e" })?.keyId).toBe("db");
+    expect(resolveKeyPair(none, { keyId: " env ", secret: "e" })).toEqual({ keyId: "env", secret: "e" });
+  });
+  it("never mixes half of one with half of the other", () => {
+    expect(resolveKeyPair({ keyId: "db", secret: null }, { keyId: null, secret: "e" })).toBeNull();
   });
 });

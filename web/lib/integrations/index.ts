@@ -3,5 +3,5 @@ export * from "./finnhub";
 export * from "./coingecko";
 export * from "./yahoo";
 export * from "./sec";
-export * from "./cboe";
+export * from "./alpaca";
 export * from "./onchain";

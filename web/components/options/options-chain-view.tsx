@@ -2,7 +2,7 @@
 
 /**
  * Per-ticker options desk — the full options picture for ONE underlying, driven
- * by the complete CBOE/Yahoo chain (every listed expiry + strike, weeklies and
+ * by the complete chain (every listed expiry + strike, weeklies and
  * all), not just the legs you happen to hold.
  *
  * Layout (everything sits on the canvas — rules, not cards):
@@ -167,8 +167,7 @@ export function OptionsChainView({
     return (
       <DeskNote>
         No live option chain is available for <span className="mono text-[var(--brass)]">{ticker}</span>{" "}
-        right now. CBOE lists chains for optionable US equities and ETFs — if this is one, try again
-        in a moment (the feed is cached and occasionally unreachable).
+        right now.
       </DeskNote>
     );
   }
@@ -255,7 +254,7 @@ export function OptionsChainView({
             {selectedExpiry && tab !== "term" && tab !== "surface"
               ? `${formatOptionExpiry(selectedExpiry)} · `
               : ""}
-            free CBOE chain · delayed ~15m
+            Alpaca chain · indicative prices
           </span>
         </div>
         <ChartPanel
@@ -743,7 +742,7 @@ function GexChart({
     [contracts, expiry, spot],
   );
   if (rows.length < 2)
-    return <EmptyChart label="Dealer GEX needs per-contract gamma + open interest (CBOE chain) and a spot price." />;
+    return <EmptyChart label="Dealer GEX needs per-contract gamma + open interest and a spot price." />;
   return (
     <ResponsiveContainer width="100%" height={LENS_HEIGHT}>
       <ComposedChart data={rows} margin={{ left: 4, right: 12, top: 8, bottom: 4 }}>

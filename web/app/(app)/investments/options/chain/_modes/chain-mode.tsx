@@ -1,11 +1,10 @@
-import { DeskNote } from "@/components/options/desk-ui";
+import { ChainIssueNote } from "@/components/options/chain-issue-note";
 import { OptionsChainView } from "@/components/options/options-chain-view";
 import { LivePricesProvider } from "@/components/portfolio/live-prices";
 import type { HoldingRow } from "@/components/portfolio/valuation";
 import { getHoldings, getInvestmentSectors, sectorKeyFor } from "@/lib/queries";
 import { parseOccSymbol } from "@/lib/options";
-import { getCboeOptionChain } from "@/lib/cboe";
-import { getOptionChain } from "@/lib/yahoo";
+import { loadOptionChain } from "@/lib/option-chain";
 import { getQuotes } from "@/lib/finnhub";
 import { after } from "next/server";
 import { captureIvSnapshots } from "@/lib/fixed-strike-vol";
@@ -14,10 +13,9 @@ import { captureIvSnapshots } from "@/lib/fixed-strike-vol";
 export async function ChainMode({ ticker }: { ticker: string }) {
   const sectors = getInvestmentSectors();
 
-  // The full chain — every listed expiry + strike (weeklies and all). CBOE is
-  // primary (real Greeks, no auth); Yahoo is a best-effort fallback. Passing no
-  // expiries returns the whole chain.
-  const chain = (await getCboeOptionChain(ticker, [])) ?? (await getOptionChain(ticker, []));
+  // The full chain — every listed expiry + strike (weeklies and all). Passing
+  // no expiries returns the whole chain.
+  const { chain, issue } = await loadOptionChain(ticker);
 
   // Your OCC-tickered legs on this underlying, mapped into HoldingRow so the
   // positions panel can reuse the existing OptionsAnalytics component.
@@ -43,24 +41,20 @@ export async function ChainMode({ ticker }: { ticker: string }) {
 
   return (
     <>
-      {!chain && (
-        <DeskNote>
-          No listed chain came back for <span className="mono text-[var(--paper)]">{ticker}</span>.
-          Check the symbol, or try again shortly — chains are cached for 30 minutes and both
-          sources can rate-limit.
-        </DeskNote>
+      {issue && <ChainIssueNote issue={issue} ticker={ticker} />}
+      {chain && (
+        <LivePricesProvider symbols={[ticker]}>
+          <OptionsChainView
+            ticker={ticker}
+            contracts={chain.contracts}
+            ivByOcc={chain.ivByOcc}
+            chainPrice={chain.underlyingPrice}
+            snapshotPrice={snapshotPrice}
+            heldLegs={heldLegs}
+            currency={currency}
+          />
+        </LivePricesProvider>
       )}
-      <LivePricesProvider symbols={[ticker]}>
-        <OptionsChainView
-          ticker={ticker}
-          contracts={chain?.contracts ?? []}
-          ivByOcc={chain?.ivByOcc ?? {}}
-          chainPrice={chain?.underlyingPrice ?? null}
-          snapshotPrice={snapshotPrice}
-          heldLegs={heldLegs}
-          currency={currency}
-        />
-      </LivePricesProvider>
     </>
   );
 }

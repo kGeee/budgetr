@@ -65,9 +65,9 @@ const timeLabel = (t: number) =>
 async function main() {
   // On schedule: record the moment ourselves rather than rely on an open desk.
   if (Math.abs(Date.now() - target) <= 10 * 60_000) {
-    const chain = await loadGammaChain(ticker);
+    const { chain, issue } = await loadGammaChain(ticker);
     if (chain) captureGammaSnapshot(ticker, chain);
-    else console.warn("! The chain feed did not answer; falling back to recorded snapshots.");
+    else console.warn(`! No live chain (${issue}); falling back to recorded snapshots.`);
   }
 
   const snap = latestGammaSnapshot(ticker, scope, bucketOf(target));

@@ -90,7 +90,7 @@ const SHOTS = [
     h: 2360,
     eyebrow: "Options desk",
     title: "A trading desk, built in",
-    body: "Per-ticker chains with the volatility smile, term structure, dealer gamma, and a drag-to-rotate 3D IV surface — priced off the free CBOE chain, no extra data feed.",
+    body: "Per-ticker chains with the volatility smile, term structure, dealer gamma, and a drag-to-rotate 3D IV surface — priced with your own free Alpaca key.",
   },
   {
     src: "/marketing/budgets.png",

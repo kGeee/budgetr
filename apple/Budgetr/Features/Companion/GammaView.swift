@@ -82,7 +82,7 @@ struct CompanionGammaView: View {
             StatCells(cells: levels).rise(1)
             if !gamma.rows.isEmpty { GammaLadder(gamma: gamma).rise(2) }
             if gamma.session.count > 1 { GammaSessionLine(points: gamma.session).rise(3) }
-            Text("Worked out on your Mac from Cboe's delayed chain, which runs about 15 minutes behind. Your own legs are not part of this.")
+            Text("Worked out on your Mac from Alpaca's option chain, whose free prices are delayed or approximate. Your own legs are not part of this.")
                 .font(F.body(12))
                 .foregroundStyle(T.muted)
                 .frame(maxWidth: .infinity, alignment: .leading)

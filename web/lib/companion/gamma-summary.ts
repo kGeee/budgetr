@@ -82,7 +82,7 @@ export async function loadGammaSummaries(now: Date = new Date()): Promise<GammaS
       const latest = latestGammaSnapshot(ticker, SCOPE);
       if ((latest && latest.bucket >= bucket) || attempted.get(ticker) === bucket) continue;
       attempted.set(ticker, bucket);
-      const chain = await loadGammaChain(ticker).catch(() => null);
+      const { chain } = await loadGammaChain(ticker);
       if (chain) captureGammaSnapshot(ticker, chain, now);
     }
   }
