@@ -18,9 +18,12 @@
 
 name: Release
 
+# Pushing a branch named release-check/<anything> runs the same signed and
+# notarized build without publishing, to prove a release before tagging it.
 on:
   push:
     tags: ["v*"]
+    branches: ["release-check/**"]
 
 permissions:
   contents: write
@@ -57,7 +60,19 @@ jobs:
           if [ -z "$CSC_LINK" ]; then
             unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
           fi
-          npm run package
+          # Signing opens nearly every file in the (asar-less) bundle at once and
+          # dies with EMFILE at the runner's default limit.
+          echo "open files before: soft $(ulimit -Sn), hard $(ulimit -Hn), $(sysctl kern.maxfilesperproc)"
+          sudo sysctl -w kern.maxfiles=524288 kern.maxfilesperproc=262144
+          ulimit -n 200000
+          # next/font downloads from Google at build time, and Google now and then
+          # answers with font URLs Next can't parse. A fresh attempt gets past it.
+          for attempt in 1 2 3; do
+            if npm run package; then exit 0; fi
+            echo "::warning::Packaging attempt $attempt failed"
+            rm -rf dist
+          done
+          exit 1
         env:
           # Optional code-signing secrets. When a secret is absent it arrives as
           # "" and is stripped above so the build falls back to ad-hoc signing.
@@ -104,6 +119,7 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
 
       - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           # The DMG is the first-install download; the .zip + latest-mac.yml
