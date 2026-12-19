@@ -192,8 +192,8 @@ flatter your numbers.
 > [VISUAL: options desk — smile, term structure, dealer gamma, then the 3D IV surface.]
 
 And then there's a full options desk. Implied volatility smile, term structure, open
-interest, dealer gamma, and a three-dimensional volatility surface — priced off the free
-CBOE chain, so no extra data subscription.
+interest, dealer gamma, and a three-dimensional volatility surface — priced with your
+own free Alpaca key, so no extra data subscription.
 
 > [VISUAL: wheel scanner, expand a row to the trade card.]
 

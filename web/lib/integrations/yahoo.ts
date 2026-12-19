@@ -462,7 +462,7 @@ export type OptionQuote = {
   volume: number | null;
   /** In-the-money flag, or null when absent. */
   inTheMoney: boolean | null;
-  /** Source-provided Greeks (CBOE), or null fields when unavailable. */
+  /** Source-provided Greeks (Alpaca), or null fields when unavailable. */
   greeks?: QuoteGreeks | null;
 };
 

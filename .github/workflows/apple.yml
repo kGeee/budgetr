@@ -25,6 +25,8 @@ jobs:
       - name: Generate project
         run: xcodegen generate
 
+      # The tail keeps the log readable, but it also cuts off the compiler's
+      # error lines on a failure, so those are printed again from the full log.
       - name: Build for iOS
         run: |
           set -o pipefail
@@ -32,7 +34,8 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build \
             CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
-            CODE_SIGNING_ALLOWED=NO build | tail -n 60
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build-ios.log | tail -n 60 \
+            || { echo "::group::Compiler errors"; grep -E "error:" build-ios.log | sort -u; echo "::endgroup::"; exit 1; }
 
       # testflight.sh stamps CURRENT_PROJECT_VERSION per upload; a literal in
       # Info.plist would silently win and every upload would repeat a number.
@@ -49,4 +52,5 @@ jobs:
             -destination 'platform=macOS' \
             -derivedDataPath build \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="-" DEVELOPMENT_TEAM="" \
-            test | tail -n 60
+            test 2>&1 | tee build-mac.log | tail -n 60 \
+            || { echo "::group::Errors"; grep -E "error:" build-mac.log | sort -u; echo "::endgroup::"; exit 1; }

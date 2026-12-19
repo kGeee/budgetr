@@ -37,7 +37,7 @@ more trade history you import. Framing these honestly builds more trust than hid
 ## The options desk is hand-recorded
 
 Everything else is captured from seeded demo data. **The options desk is not.** Its
-screens read a live CBOE chain — the smile, term structure, dealer gamma, the 3D IV
+screens read a live Alpaca chain, on your own free key — the smile, term structure, dealer gamma, the 3D IV
 surface, the scanner and the strategy builder all price off real quotes, and the demo
 seeder has no chain to give them. The fixed-strike vol grid is worse: it accumulates one
 column per day you visit a desk, so it has nothing to show on a fresh database at all.
@@ -130,7 +130,7 @@ can follow along before connecting anything.
 - **Nothing required** — Fundamentals Sankey · Import trades (OFX/QFX; Schwab, Fidelity,
   IBKR, E\*Trade, Tastytrade auto-recognized) · Manual holdings & crypto wallets ·
   Realized gains (FIFO/LIFO/Spec-ID, wash sales) · Wheel & premium
-- **Free CBOE chain, still no key** — the options desk (smile, term structure, dealer
+- **Your own free Alpaca key** — the options desk (smile, term structure, dealer
   gamma, max pain, 3D IV surface) · wheel scanner and its ready-to-place trade card ·
   fixed-strike vol
 - **Finnhub key** — Analysis desk (β, correlation heatmap, RSI, IV rank)

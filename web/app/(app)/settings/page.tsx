@@ -5,7 +5,13 @@ import { SectionHead } from "@/components/ui/statement";
 import { CurrencySwitcher } from "@/components/currency-switcher";
 import { ThemeSegmented } from "@/components/theme-toggle";
 import { ReportScheduleForm } from "@/components/report-schedule-form";
+import { AlpacaKeysForm } from "@/components/alpaca-keys-form";
 import { ApiKeysForm } from "@/components/api-keys-form";
+import {
+  SIMPLEFIN_CREATE_URL,
+  SIMPLEFIN_HOME_URL,
+  SimplefinConnect,
+} from "@/components/onboarding/simplefin-connect";
 import { CompanionCard } from "@/components/companion-card";
 import { LicensePanel } from "@/components/license/license-panel";
 import { CategoryManager } from "@/components/budget/category-manager";
@@ -13,6 +19,9 @@ import { RulesManager } from "@/components/transactions/rules-manager";
 import { PendingSwitch } from "@/components/pending-toggle";
 import { TradingDeskSwitch } from "./trading-desk-switch";
 import { AutoSyncRow } from "./auto-sync-row";
+import { AssistantSettings } from "./assistant-settings";
+import { getAssistantStatus } from "@/lib/assistant/settings";
+import { demoEnabled } from "@/lib/site";
 import {
   AUTO_SYNC_OPTIONS,
   autoSyncLabel,
@@ -34,7 +43,7 @@ import {
 } from "@/lib/queries";
 import { getIncludePending } from "@/lib/pending";
 import { getReportSchedule } from "@/lib/actions-reports";
-import { getFinnhubKey, getPlaidConfig } from "@/lib/app-config";
+import { getAlpacaKeys, getFinnhubKey, getPlaidConfig } from "@/lib/app-config";
 import { TRIAL_DAYS, getEntitlement } from "@/lib/license";
 import { getConnectionSummary } from "@/lib/connection-health";
 import { OBF_COOKIE, hiddenFromCookie } from "@/lib/scale";
@@ -53,6 +62,7 @@ const SECTIONS: SettingsSection[] = [
   { id: "api-keys", label: "Connections & API keys" },
   { id: "auto-sync", label: "Automatic sync" },
   { id: "companion", label: "Phone companion" },
+  { id: "assistant", label: "AI assistant" },
   { id: "license", label: "License" },
   { id: "reports", label: "Scheduled report" },
   {
@@ -77,6 +87,8 @@ export default async function SettingsPage() {
   const displayCurrency = getDisplayCurrencySetting();
   const plaidCfg = getPlaidConfig();
   const clientIdHint = plaidCfg.clientId ? `••••${plaidCfg.clientId.slice(-4)}` : null;
+  const alpacaKeys = getAlpacaKeys();
+  const alpacaKeyIdHint = alpacaKeys ? `••••${alpacaKeys.keyId.slice(-4)}` : null;
   const entitlement = getEntitlement();
   const countPending = getIncludePending();
   const pendingSummary = getPendingSummary();
@@ -84,6 +96,8 @@ export default async function SettingsPage() {
   const autoSyncHours = getAutoSyncHours();
   const autoSyncLastRun = getAutoSyncLastRunAt();
   const syncStatus = getSyncStatus();
+  // The AI assistant doesn't exist on the public web demo.
+  const assistant = demoEnabled() ? null : getAssistantStatus();
   const categories = getCategories();
   const archivedCategories = getArchivedCategories();
   const rules = getTagRules();
@@ -93,6 +107,7 @@ export default async function SettingsPage() {
   const plaidReady = hasPlaidCredentials();
   const connections = getConnectionSummary();
   const allReporting = connections.liveCount === connections.total;
+  const simplefinCount = connections.all.filter((c) => c.source === "simplefin").length;
 
   return (
     <div className="space-y-7">
@@ -179,6 +194,49 @@ export default async function SettingsPage() {
                 →
               </span>
             </Link>
+            {/* SimpleFIN: paste one setup token instead of bringing Plaid keys. */}
+            <div id="simplefin" className={SECTION}>
+              <SettingRow
+                align="start"
+                title={
+                  <>
+                    SimpleFIN
+                    {simplefinCount > 0 && (
+                      <span className="font-normal text-[var(--jade)]">
+                        {" "}
+                        · {simplefinCount} {simplefinCount === 1 ? "connection" : "connections"}
+                      </span>
+                    )}
+                  </>
+                }
+                control={
+                  <div className="w-80 max-w-full">
+                    <SimplefinConnect submitLabel={simplefinCount > 0 ? "Add connection" : "Connect"} />
+                  </div>
+                }
+              >
+                The easiest way to connect banks: no developer keys. Connect your banks at{" "}
+                <a
+                  href={SIMPLEFIN_HOME_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[var(--brass)] hover:underline"
+                >
+                  SimpleFIN Bridge
+                </a>{" "}
+                (a paid service you subscribe to directly), then paste a{" "}
+                <a
+                  href={SIMPLEFIN_CREATE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[var(--brass)] hover:underline"
+                >
+                  new setup token
+                </a>
+                . To reconnect after SimpleFIN stops accepting a connection, paste a fresh token
+                here; your history stays. budgetr syncs SimpleFIN at most once an hour.
+              </SettingRow>
+            </div>
             <ApiKeysForm
               rows
               initial={{
@@ -188,6 +246,34 @@ export default async function SettingsPage() {
                 clientIdHint,
               }}
             />
+            <div id="alpaca" className={SECTION}>
+              <SettingRow
+                align="start"
+                title={
+                  <>
+                    Alpaca
+                    <span className="font-normal text-[var(--muted)]"> · optional</span>
+                  </>
+                }
+                control={
+                  <div className="w-80 max-w-full">
+                    <AlpacaKeysForm keyIdHint={alpacaKeyIdHint} />
+                  </div>
+                }
+              >
+                Loads option chains for the Options desk. Create a free account at{" "}
+                <a
+                  href="https://alpaca.markets"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[var(--brass)] hover:underline"
+                >
+                  alpaca.markets
+                </a>{" "}
+                and generate a key for your paper account, which can&rsquo;t touch real money.
+                budgetr only reads market data with it.
+              </SettingRow>
+            </div>
           </section>
 
           <section id="auto-sync" className={SECTION} aria-label="Automatic sync">
@@ -207,6 +293,32 @@ export default async function SettingsPage() {
             <SectionHead title="Phone companion" />
             <CompanionCard initial={syncStatus} />
           </section>
+
+          {/* AI assistant — optional, off by default, the user's own Anthropic key */}
+          {assistant && (
+            <section id="assistant" className={SECTION} aria-label="AI assistant">
+              <SectionHead
+                title="AI assistant"
+                action={
+                  assistant.enabled ? (
+                    assistant.hasKey ? (
+                      <span className="text-[13px] text-[var(--jade)]">On</span>
+                    ) : (
+                      <span className="text-[13px] text-[var(--brass)]">On · needs a key</span>
+                    )
+                  ) : (
+                    <span className="text-[13px] text-[var(--muted)]">Off</span>
+                  )
+                }
+              />
+              <AssistantSettings
+                enabled={assistant.enabled}
+                hasKey={assistant.hasKey}
+                keyHint={assistant.keyHint}
+                model={assistant.model}
+              />
+            </section>
+          )}
 
           {/* License / trial */}
           <section id="license" className={SECTION} aria-label="License">

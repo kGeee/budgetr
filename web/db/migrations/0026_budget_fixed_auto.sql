@@ -1,0 +1,1 @@
+ALTER TABLE `budgets` ADD `fixed_auto` integer DEFAULT true NOT NULL;

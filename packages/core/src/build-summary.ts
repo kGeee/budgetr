@@ -9,6 +9,10 @@ import {
   MAX_APPLIED_OP_IDS,
   MAX_CATEGORIES,
   MAX_PEOPLE,
+  MAX_GAMMA,
+  MAX_GAMMA_EXPIRIES,
+  MAX_GAMMA_POINTS,
+  MAX_GAMMA_ROWS,
   MAX_RECAPS,
   MAX_RECAP_MONTHS,
   MAX_RECAP_POINTS,
@@ -28,6 +32,7 @@ import {
   type AlertKind,
   type BudgetState,
   type InvestmentsSummary,
+  type GammaSummary,
   type RecapRow,
   type RecapSummary,
   type SparkPoint,
@@ -108,6 +113,9 @@ export interface DesktopReadModel {
   // Year / quarter recaps, already in contract shape apart from bounds and
   // rounding (figures may be float cents on input).
   recaps?: RecapSummary[];
+  // Nearest-expiry dealer gamma per symbol, in contract shape apart from
+  // bounds and rounding.
+  gamma?: GammaSummary[];
   scans?: Array<{
     opId: string;
     txnId: string;
@@ -385,6 +393,7 @@ export function buildSummary(model: DesktopReadModel): Summary {
         }
       : {}),
     ...(model.recaps?.length ? { recaps: model.recaps.slice(0, MAX_RECAPS).map(buildRecap) } : {}),
+    ...(model.gamma?.length ? { gamma: model.gamma.slice(0, MAX_GAMMA).map(buildGamma) } : {}),
     ...(model.categories
       ? {
           categories: model.categories.slice(0, MAX_CATEGORIES).map((c) => ({
@@ -405,6 +414,37 @@ export function buildSummary(model: DesktopReadModel): Summary {
 function thinTo<T>(xs: T[], max: number): T[] {
   if (xs.length <= max) return xs;
   return Array.from({ length: max }, (_, i) => xs[Math.round((i * (xs.length - 1)) / (max - 1))]!);
+}
+
+/**
+ * Rebuilt key by key, like the recap. The ladder keeps the strikes nearest to
+ * spot when it is longer than the cap, and the session line is thinned.
+ */
+function buildGamma(g: GammaSummary): GammaSummary {
+  const at = `gamma ${g.ticker}`;
+  const int = (x: number) => cents(x, at);
+  const spot = int(g.spot);
+  const nearest = [...g.rows]
+    .sort((a, b) => Math.abs(a.strike - spot) - Math.abs(b.strike - spot))
+    .slice(0, MAX_GAMMA_ROWS)
+    .sort((a, b) => a.strike - b.strike);
+  return {
+    ticker: g.ticker,
+    asOf: seconds(g.asOf, at),
+    expiries: g.expiries.slice(0, MAX_GAMMA_EXPIRIES),
+    spot,
+    call: int(g.call),
+    put: int(g.put),
+    net: int(g.net),
+    ...(g.callWall != null ? { callWall: int(g.callWall) } : {}),
+    ...(g.putWall != null ? { putWall: int(g.putWall) } : {}),
+    ...(g.flip != null ? { flip: int(g.flip) } : {}),
+    rows: nearest.map((r) => ({ strike: int(r.strike), call: int(r.call), put: int(r.put), net: int(r.net) })),
+    session: thinTo(
+      [...g.session].sort((a, b) => a.t - b.t),
+      MAX_GAMMA_POINTS,
+    ).map((p) => ({ t: seconds(p.t, at), net: int(p.net), spot: int(p.spot) })),
+  };
 }
 
 /** Rebuilt key by key so nothing beyond the contract shape rides along. */

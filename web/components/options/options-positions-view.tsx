@@ -275,7 +275,7 @@ export function OptionsPositionsView({
         <p className="text-[13px] text-[var(--muted)]">
           Contracts are whole contracts (1 = 100 shares), signed: negative is short. Pos. Δ is in
           share equivalents and Θ / day is dollars for the whole position. Δ, Γ and Vega are per
-          share. Greeks and IV are live from the free CBOE chain. Pick a leg to see its payoff
+          share. Greeks and IV come from Alpaca’s chain. Pick a leg to see its payoff
           below.
         </p>
       </section>

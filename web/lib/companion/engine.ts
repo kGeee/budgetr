@@ -14,6 +14,7 @@ import { fromBase64, open, seal, type Envelope } from "@budgetr/sync-crypto";
 import { buildReadModel } from "./read-model";
 import { loadInclusiveNetWorth } from "@/lib/net-worth";
 import { loadRecaps } from "./recap-summary";
+import { loadGammaSummaries } from "./gamma-summary";
 import { applyOps } from "./ops";
 import { processScans } from "./scans";
 import {
@@ -88,9 +89,13 @@ export async function syncNow(): Promise<SyncResult> {
     // Recaps are worked out from the whole ledger and cached; a failure there
     // only leaves the phone without the recap, never without a summary.
     const recaps = await loadRecaps().catch(() => undefined);
+    // Same rule for gamma: the last snapshot the desk recorded, refreshed at
+    // most once per five-minute bucket while the session is printing.
+    const gamma = await loadGammaSummaries().catch(() => undefined);
     const summary = buildSummary({
       ...buildReadModel(undefined, inclusive?.prices ?? {}, inclusive),
       ...(recaps ? { recaps } : {}),
+      ...(gamma?.length ? { gamma } : {}),
     });
     const hash = createHash("sha256").update(JSON.stringify({ ...summary, asOf: 0 })).digest("hex");
     if (hash !== getLastPushedHash() || mutated > 0) {

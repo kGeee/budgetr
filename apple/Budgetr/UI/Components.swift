@@ -1,6 +1,6 @@
 import SwiftUI
 
-// The companion's design system (mobile/src/ui/bits.tsx + motion.tsx), as
+// The companion's design system (archive/expo-companion/src/ui/bits.tsx + motion.tsx), as
 // native SwiftUI: gradient cards with a soft drop, the brass eyebrow, recessed
 // stat wells, the pill segmented control, the striped allowance meter, and the
 // press-down scale every tappable surface shares. Screens compose these rather
@@ -103,14 +103,14 @@ struct CardSurface: View {
                 // way down, so the card reads as raised rather than outlined.
                 shape.strokeBorder(
                     LinearGradient(
-                        colors: [Color.white.opacity(0.07), .clear],
+                        colors: [T.sheen, .clear],
                         startPoint: .top,
                         endPoint: UnitPoint(x: 0.5, y: 0.35)
                     ),
                     lineWidth: 0.75
                 )
             )
-            .shadow(color: .black.opacity(0.45), radius: 16, x: 0, y: 8)
+            .shadow(color: T.shadow, radius: 16, x: 0, y: 8)
     }
 }
 

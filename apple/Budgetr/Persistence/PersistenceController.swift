@@ -16,8 +16,21 @@ final class PersistenceController {
 
     let container: NSPersistentContainer
 
+    /// The compiled model, loaded once per process from the bundle this class
+    /// lives in — the app, or the test bundle (which compiles the model too).
+    /// Loading it once keeps several stacks (tests, previews) from each
+    /// registering their own copy of every entity.
+    static let model: NSManagedObjectModel = {
+        let bundle = Bundle(for: PersistenceController.self)
+        guard let url = bundle.url(forResource: "Model", withExtension: "momd"),
+              let model = NSManagedObjectModel(contentsOf: url) else {
+            fatalError("Model.momd missing from \(bundle.bundlePath)")
+        }
+        return model
+    }()
+
     init(inMemory: Bool = false) {
-        container = NSPersistentContainer(name: "Model")
+        container = NSPersistentContainer(name: "Model", managedObjectModel: Self.model)
 
         if inMemory {
             container.persistentStoreDescriptions.first?.url = URL(fileURLWithPath: "/dev/null")

@@ -2,7 +2,7 @@
 #
 # Archive the iOS app and upload it to TestFlight.
 #
-# EAS builds the Expo companion (mobile/); this is the same job for the native
+# EAS builds the Expo companion (archive/expo-companion/, archived); this is the same job for the native
 # Swift app, which EAS can't build. Same Apple team (7CK43PG7GZ), separate App
 # Store Connect record.
 #
@@ -22,8 +22,11 @@
 # Optional:
 #   BUILD_NUMBER   defaults to a UTC stamp (yymmdd.HHMM), so every upload is
 #                  unique and increasing — App Store Connect rejects a repeat
-#   BUNDLE_ID      defaults to dev.budgetr.ios; must match the App Store
-#                  Connect app record (create it once under Apps > +)
+#
+# Bundle ids come from project.yml (dev.budgetr.ios and its widget extension,
+# dev.budgetr.ios.widgets). They are not overridden here: a command-line
+# PRODUCT_BUNDLE_IDENTIFIER applies to every target, which would give the
+# extension the app's own id and fail validation.
 #   TEAM_ID        defaults to 7CK43PG7GZ
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -32,7 +35,7 @@ UPLOAD=1
 [[ "${1:-}" == "--no-upload" ]] && UPLOAD=0
 
 BUILD_NUMBER="${BUILD_NUMBER:-$(date -u +%y%m%d.%H%M)}"
-BUNDLE_ID="${BUNDLE_ID:-dev.budgetr.ios}"
+BUNDLE_ID=$(sed -n 's/.*PRODUCT_BUNDLE_IDENTIFIER: \(dev\.budgetr\.ios\)$/\1/p' project.yml | head -1)
 TEAM_ID="${TEAM_ID:-7CK43PG7GZ}"
 ARCHIVE="build/Budgetr.xcarchive"
 EXPORT_DIR="build/export"
@@ -61,7 +64,6 @@ xcodebuild \
   -allowProvisioningUpdates \
   ${AUTH[@]+"${AUTH[@]}"} \
   CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
-  PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" \
   DEVELOPMENT_TEAM="$TEAM_ID" \
   CODE_SIGN_STYLE=Automatic \
   archive | grep -E 'error:|warning: .*(deprecat|unused)|ARCHIVE (SUCCEEDED|FAILED)' || true

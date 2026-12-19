@@ -90,7 +90,7 @@ export function OptionsAnalytics({
   const priceFor = (underlying: string): number | null =>
     quotes[underlying.toUpperCase()]?.price ?? underlyingPrices[underlying] ?? null;
 
-  // Flatten the chains into an OCC → quote lookup for real (CBOE) Greeks.
+  // Flatten the chains into an OCC → quote lookup for source Greeks.
   const chainByOcc = useMemo(() => {
     const m: Record<string, OptionQuote> = {};
     for (const list of Object.values(chainByUnderlying)) {
@@ -628,7 +628,7 @@ function GreeksTable({
       .map(({ h, p }) => {
         const quote = chainByOcc[p.occ];
         const iv = quote?.iv ?? ivByOcc[p.occ] ?? null;
-        // Prefer real source Greeks (CBOE); fall back to Black-Scholes from IV.
+        // Prefer real source Greeks; fall back to Black-Scholes from IV.
         const cg = quote?.greeks;
         const g =
           cg && cg.delta != null ? cg : computeGreeks(p, priceFor(p.underlying), iv);
@@ -655,7 +655,7 @@ function GreeksTable({
                   <h2 className="font-display text-lg tracking-tight text-[var(--paper)]">
                     Greeks
                     <span className="mono ml-2 text-xs font-normal text-[var(--muted)]">
-                      live CBOE · per share
+                      Alpaca · per share
                     </span>
                   </h2>
                 </th>
@@ -705,8 +705,8 @@ function GreeksTable({
         <>
           <SectionHead title="Greeks" />
           <p className="py-6 text-sm text-[var(--muted)]">
-            No option-chain data available for these contracts right now — Greeks need a live chain
-            from CBOE.
+            No option-chain data available for these contracts right now — Greeks need an option
+            chain.
           </p>
         </>
       )}
@@ -814,7 +814,7 @@ function OptionsChain({
     <section aria-label="Options chain">
       <SectionHead
         title="Chain around your strikes"
-        action={<span className="text-xs text-[var(--muted)]">free CBOE chain · live IV + Greeks</span>}
+        action={<span className="text-xs text-[var(--muted)]">Alpaca chain · IV + Greeks</span>}
       />
       <div>
         {blocks.map((b) => (

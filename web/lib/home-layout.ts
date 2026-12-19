@@ -123,6 +123,23 @@ export function monthPace(month: string, today: Date): MonthPace {
   return { day, daysInMonth, daysLeft: daysInMonth - day, elapsed: day / daysInMonth };
 }
 
+/**
+ * The share of the whole budget you would expect to be spent by now. Flexible
+ * budgets burn evenly with the calendar; a fixed cost (rent) is expected exactly
+ * when it has gone out, never a day at a time. So paying rent moves this mark
+ * along with the spending, instead of leaving the month looking under pace
+ * before the bill and over it afterwards. With nothing fixed this is `elapsed`.
+ */
+export function expectedShare(
+  budget: { totalBudget: number; fixedBudget?: number; fixedSpent?: number },
+  elapsed: number,
+): number {
+  const fixedBudget = Math.min(Math.max(budget.fixedBudget ?? 0, 0), budget.totalBudget);
+  if (!(budget.totalBudget > 0) || fixedBudget <= 0) return elapsed;
+  const paid = Math.min(Math.max(budget.fixedSpent ?? 0, 0), fixedBudget);
+  return (paid + (budget.totalBudget - fixedBudget) * elapsed) / budget.totalBudget;
+}
+
 export type PaceState = "none" | "over-budget" | "over-pace" | "under-pace" | "on-pace";
 
 /**

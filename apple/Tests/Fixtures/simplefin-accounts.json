@@ -1,0 +1,126 @@
+{
+  "errlist": [
+    {
+      "code": "con.auth",
+      "msg": "Re-authenticate at your bank.",
+      "conn_id": "c2"
+    }
+  ],
+  "errors": [],
+  "connections": [
+    {
+      "conn_id": "c1",
+      "name": "Chase",
+      "org_id": "chase",
+      "org_url": "https://www.chase.com",
+      "sfin_url": "https://beta-bridge.simplefin.org/simplefin"
+    },
+    {
+      "conn_id": "c2",
+      "name": "Fidelity",
+      "org_id": "fidelity"
+    }
+  ],
+  "accounts": [
+    {
+      "id": "ACT-CHK",
+      "name": "Total Checking",
+      "conn_id": "c1",
+      "currency": "USD",
+      "balance": "1500.25",
+      "available-balance": "1400.00",
+      "balance-date": 1765000000,
+      "transactions": [
+        {
+          "id": "t1",
+          "posted": 1764740800,
+          "amount": "-42.10",
+          "description": "GROCERY STORE"
+        },
+        {
+          "id": "t2",
+          "posted": 1764827200,
+          "amount": "2500.00",
+          "description": "PAYROLL",
+          "transacted_at": 1764820000
+        },
+        {
+          "id": "p1",
+          "posted": 0,
+          "transacted_at": 1764913600,
+          "amount": "-9.99",
+          "description": "STREAMING",
+          "pending": true
+        },
+        {
+          "id": "t3",
+          "posted": 1764900000,
+          "amount": "-1,250.00",
+          "description": "",
+          "payee": "Oak Apartments",
+          "memo": "December rent"
+        }
+      ]
+    },
+    {
+      "id": "ACT-CC",
+      "name": "Sapphire Visa",
+      "conn_id": "c1",
+      "currency": "USD",
+      "balance": "-812.40",
+      "balance-date": 1765000000,
+      "transactions": [
+        {
+          "id": "c1t",
+          "posted": 1764913600,
+          "amount": "-60.00",
+          "description": "RESTAURANT"
+        },
+        {
+          "id": "c2t",
+          "posted": 1764950000,
+          "amount": "25.00",
+          "description": "RETURN - SHOE STORE"
+        }
+      ]
+    },
+    {
+      "id": "ACT-BRK",
+      "name": "Individual",
+      "conn_id": "c2",
+      "currency": "USD",
+      "balance": "52340.10",
+      "balance-date": 1764990000,
+      "transactions": [
+        {
+          "id": "d1",
+          "posted": 1764800000,
+          "amount": "42.18",
+          "description": "DIVIDEND RECEIVED VTI"
+        }
+      ],
+      "holdings": [
+        {
+          "id": "h1",
+          "created": 1700000000,
+          "currency": "USD",
+          "cost_basis": "28000.00",
+          "description": "Vanguard Total Stock Market ETF",
+          "market_value": "35100.00",
+          "purchase_price": "233.33",
+          "shares": "120",
+          "symbol": "VTI"
+        }
+      ]
+    },
+    {
+      "id": "ACT-UNK",
+      "name": "Account 4417",
+      "conn_id": "c2",
+      "currency": "https://example.org/points",
+      "balance": "-120.00",
+      "balance-date": 1764990000,
+      "transactions": []
+    }
+  ]
+}

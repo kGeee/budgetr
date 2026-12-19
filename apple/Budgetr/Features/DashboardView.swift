@@ -146,10 +146,10 @@ struct DashboardView: View {
                             chartEmpty("No spending recorded this month.")
                         }
                     case .pace:
-                        if m.cumulative.count > 1 {
+                        if m.paceCumulative.count > 1 {
                             PaceChart(
-                                cumulative: m.cumulative,
-                                budget: m.budgetTotal,
+                                cumulative: m.paceCumulative,
+                                budget: m.paceBudget,
                                 daysInMonth: m.daysInMonth,
                                 dayOfMonth: m.dayOfMonth,
                                 height: 112
@@ -172,8 +172,8 @@ struct DashboardView: View {
 
                 if mode == .pace && m.budgetTotal > 0 {
                     Text(m.pacing.isAheadOfPace
-                         ? "On this pace you'll finish at \(m.pacing.projectedMonthEnd.moneyWhole()) — \((m.pacing.projectedMonthEnd - m.budgetTotal).moneyCompact()) over."
-                         : "Under pace — projected \(m.pacing.projectedMonthEnd.moneyWhole()) of \(m.budgetTotal.moneyWhole()).")
+                         ? "\(m.paceIsFlexible ? "Flexible spending is on pace to" : "On this pace you'll") finish at \(m.pacing.projectedMonthEnd.moneyWhole()) — \((m.pacing.projectedMonthEnd - m.paceBudget).moneyCompact()) over."
+                         : "\(m.paceIsFlexible ? "Flexible spending is under pace" : "Under pace") — projected \(m.pacing.projectedMonthEnd.moneyWhole()) of \(m.paceBudget.moneyWhole()).")
                         .font(F.body(12))
                         .foregroundStyle(m.pacing.isAheadOfPace ? T.coral : T.muted)
                         .transition(.opacity)
@@ -301,7 +301,12 @@ private struct SpendingModel {
     let netWorth: Double
     let accountCount: Int
     let budgetTotal: Double
+    /// Judged on flexible budgets once any budget reads as a fixed bill.
     let pacing: BudgetPacing
+    /// The limit and running spend the pace chart draws: fixed bills left out.
+    let paceBudget: Double
+    let paceCumulative: [Double]
+    let paceIsFlexible: Bool
     let unreviewed: Int
     let days: [BarPoint]
     let cumulative: [Double]
@@ -351,7 +356,27 @@ private struct SpendingModel {
 
         let budgetTotal = budgets.reduce(0) { $0 + $1.amount }
         self.budgetTotal = budgetTotal
-        self.pacing = BudgetPacing(totalBudget: budgetTotal, spentToDate: spentToDate, dayOfMonth: dom, daysInMonth: dim)
+
+        // A budget that keeps landing in one charge (rent) is a fixed bill: an
+        // even daily burn makes it read under pace until it goes out and over
+        // afterwards, so it is left out of the pace line and its limit.
+        let limits = Dictionary(
+            budgets.compactMap { b in b.category?.id.map { ($0, b.amount) } },
+            uniquingKeysWith: { a, _ in a }
+        )
+        let fixedIds = FixedBills.detect(
+            limits: limits,
+            charges: entries.compactMap { e in
+                guard e.amount > 0, let id = e.categoryId else { return nil }
+                return FixedBills.Charge(categoryId: id, date: e.date, amount: e.amount)
+            },
+            month: month
+        )
+        let fixedLimit = fixedIds.reduce(0) { $0 + (limits[$1] ?? 0) }
+        let flexibleOnly = fixedLimit > 0 && budgetTotal - fixedLimit > 0.005
+        let skip: Set<String> = flexibleOnly ? fixedIds : []
+        self.paceIsFlexible = flexibleOnly
+        self.paceBudget = flexibleOnly ? budgetTotal - fixedLimit : budgetTotal
 
         // Day 1 → today, empty days kept: the rhythm of the month is the signal.
         func dayIndex(_ date: String) -> Int? {
@@ -369,6 +394,16 @@ private struct SpendingModel {
         var running = 0.0
         self.cumulative = perDay.map { running += $0; return running }
 
+        var pacePerDay = [Double](repeating: 0, count: dom)
+        for e in thisMonth where e.amount > 0 && !skip.contains(e.categoryId ?? "") {
+            if let i = dayIndex(e.date) { pacePerDay[i] += e.amount }
+        }
+        var paceRunning = 0.0
+        self.paceCumulative = pacePerDay.map { paceRunning += $0; return paceRunning }
+        self.pacing = BudgetPacing(
+            totalBudget: paceBudget, spentToDate: paceCumulative.last ?? 0, dayOfMonth: dom, daysInMonth: dim
+        )
+
         // The mix: the six biggest, then one honest "everything else".
         let names = Dictionary(categories.compactMap { c in c.id.map { ($0, c.name ?? $0) } }, uniquingKeysWith: { a, _ in a })
         self.mix = MonthSummary.byCategory(thisMonth, names: names).enumerated().map { i, c in
@@ -381,10 +416,6 @@ private struct SpendingModel {
         }
 
         // Category rows: every category with spend this month, biggest first.
-        let limits = Dictionary(
-            budgets.compactMap { b in b.category?.id.map { ($0, b.amount) } },
-            uniquingKeysWith: { a, _ in a }
-        )
         var grouped: [String: [CDTransaction]] = [:]
         for t in transactions where (t.date ?? "").hasPrefix(month) && t.amount > 0 && idx.countsTowardSpend(t) {
             grouped[idx.resolvedId(for: t) ?? "__none__", default: []].append(t)
@@ -396,12 +427,15 @@ private struct SpendingModel {
             for t in txns {
                 if let i = dayIndex(t.date ?? "") { daily[i] += t.amount }
             }
-            let state = limit.map {
-                BudgetState.of(
-                    spent: spent,
-                    limit: $0,
-                    pacing: BudgetPacing(totalBudget: $0, spentToDate: spent, dayOfMonth: dom, daysInMonth: dim)
-                )
+            let state: BudgetState = limit.map {
+                // A fixed bill is over or it isn't; it has no pace to be ahead of.
+                fixedIds.contains(id)
+                    ? (spent > $0 ? .over : .ok)
+                    : BudgetState.of(
+                        spent: spent,
+                        limit: $0,
+                        pacing: BudgetPacing(totalBudget: $0, spentToDate: spent, dayOfMonth: dom, daysInMonth: dim)
+                    )
             } ?? .ok
             return CategoryRow(
                 id: id,

@@ -1,6 +1,6 @@
 import SwiftUI
 
-// The paired screens — the Expo companion's tabs (mobile/src/app/*), natively
+// The paired screens — the Expo companion's tabs (archive/expo-companion/src/app/*), natively
 // and read-only. Each renders the Summary the Mac published; the derivations
 // are CompanionModel's, ported line for line from spending.ts.
 
@@ -38,7 +38,10 @@ struct CompanionStatusLine: View {
     private var text: String? {
         if let e = companion.syncError { return e }
         if companion.refreshing { return "Syncing…" }
-        if companion.isStale { return "Showing data from \(CompanionFormat.ago(companion.lastSyncAt)) — your Mac may be asleep." }
+        if companion.isStale {
+            let ago = CompanionFormat.ago(companion.lastSyncAt)
+            return companion.isStandalone ? "Showing data from \(ago). Pull to refresh." : "Showing data from \(ago) — your Mac may be asleep."
+        }
         return nil
     }
 }
@@ -53,16 +56,16 @@ enum CompanionFormat {
         return "\(mins / 60 / 24)d ago"
     }
 
-    /// `Today` / `Yesterday` / `Oct 3`, in UTC like the Mac's day stamps.
+    /// `Today` / `Yesterday` / `Oct 3`, in UTC like the Mac's day stamps. A
+    /// date still ahead (pending, or dated early by the bank) is its date, not
+    /// "Today".
     static func day(_ ts: Int) -> String {
-        let cal = CompanionModel.utc
         let d = Date(timeIntervalSince1970: TimeInterval(ts))
-        let today = cal.startOfDay(for: Date())
-        let diff = cal.dateComponents([.day], from: cal.startOfDay(for: d), to: today).day ?? 0
-        if diff <= 0 { return "Today" }
+        let diff = CompanionModel.daysAgo(ts)
+        if diff == 0 { return "Today" }
         if diff == 1 { return "Yesterday" }
         let f = DateFormatter()
-        f.timeZone = cal.timeZone
+        f.timeZone = CompanionModel.utc.timeZone
         f.dateFormat = "MMM d"
         return f.string(from: d)
     }
@@ -117,10 +120,12 @@ private struct AwaitingSummary: View {
             Card {
                 VStack(spacing: 14) {
                     RadarGlyph()
-                    Text("Waiting for your Mac")
+                    Text(companion.isStandalone ? "Getting your numbers" : "Waiting for your Mac")
                         .font(F.display(22))
                         .foregroundStyle(T.paper)
-                    Text("Paired. budgetr on your Mac publishes a summary each time it syncs — keep it running, then pull to refresh.")
+                    Text(companion.isStandalone
+                         ? "budgetr is reading your connected banks. Pull to refresh if this takes a while."
+                         : "Paired. budgetr on your Mac publishes a summary each time it syncs — keep it running, then pull to refresh.")
                         .font(F.body(14))
                         .foregroundStyle(T.muted)
                         .multilineTextAlignment(.center)
@@ -492,7 +497,7 @@ struct CompanionSpendingView: View {
             if let s { CategorySpendSheet(row: row, summary: s, month: month) }
         }
         .sheet(isPresented: $showingWallet) {
-            if let s { WalletSheet(summary: s) }
+            if let s { WalletSheet(summary: s, standalone: companion.isStandalone) }
         }
         .recapCover(isPresented: $showingRecap, recaps: s?.recaps ?? [])
     }
@@ -567,6 +572,8 @@ struct CompanionSpendingView: View {
         monthSection(s, totals: totals, rows: rows, pos: pos, month: month).rise(3)
 
         TopMerchants(summary: s, month: month).rise(4)
+
+        if companion.isStandalone { UpcomingBillsCard().rise(4) }
 
         StatementSection(
             title: "Categories",
@@ -644,7 +651,7 @@ struct CompanionSpendingView: View {
             }
         } else {
             StatementHero(eyebrow: "Spent this month", cents: totals.spentCents, size: 56) {
-                VerdictText(comparison(totals, month: month) + Text(" No budgets set — add them on your Mac."))
+                VerdictText(comparison(totals, month: month) + Text(companion.isStandalone ? " No budgets set yet — add them under Budgets." : " No budgets set — add them on your Mac."))
             }
         }
     }
@@ -823,7 +830,7 @@ struct CompanionSpendingView: View {
                             }
                         }
                     } else {
-                        empty(limit > 0 && pace == nil
+                        empty(limit > 0 && pace == nil && !companion.isStandalone
                               ? "Update budgetr on your Mac to see the budget pace."
                               : "Not enough of the month yet to draw a pace.")
                     }
@@ -1057,6 +1064,7 @@ private struct CategorySpendSheet: View {
                 Eyebrow("Recent").padding(.top, 24).padding(.bottom, 4)
                 ForEach(Array(txns.enumerated()), id: \.element.id) { i, t in
                     TxnRow(txn: t, index: index)
+                        .editableTransaction(t)
                         .overlay(alignment: .top) { if i > 0 { Hairline().padding(.leading, 50) } }
                 }
                 if txns.isEmpty {
@@ -1073,6 +1081,7 @@ private struct CategorySpendSheet: View {
 /// Net worth, alerts and accounts — one tap from Spending.
 private struct WalletSheet: View {
     let summary: Summary
+    var standalone = false
 
     private static let kindOrder = ["depository", "investment", "credit", "loan", "other"]
 
@@ -1130,7 +1139,9 @@ private struct WalletSheet: View {
                             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(T.coral.opacity(0.3), lineWidth: 0.75))
                         }
                     }
-                    Text("Dismiss alerts on your Mac.").font(F.body(11)).foregroundStyle(T.muted).padding(.top, 6)
+                    if !standalone {
+                        Text("Dismiss alerts on your Mac.").font(F.body(11)).foregroundStyle(T.muted).padding(.top, 6)
+                    }
                 }
 
                 ForEach(Self.kindOrder.filter { groups[$0] != nil }, id: \.self) { kind in
@@ -1192,7 +1203,7 @@ private struct FreshnessLine: View {
         if companion.syncError == nil && !companion.refreshing && !companion.isStale {
             HStack(spacing: 8) {
                 Circle().fill(T.jade).frame(width: 7, height: 7).accessibilityHidden(true)
-                Text("From your Mac, \(CompanionFormat.ago(Date(timeIntervalSince1970: TimeInterval(asOf))))")
+                Text("\(companion.isStandalone ? "Updated" : "From your Mac,") \(CompanionFormat.ago(Date(timeIntervalSince1970: TimeInterval(asOf))))")
                     .font(F.body(12))
                     .foregroundStyle(T.muted)
             }
@@ -1292,8 +1303,8 @@ struct CompanionActivityView: View {
                     }
                 }
                 Text(s.hasFullLedger
-                     ? "Every transaction since \(Self.previousLabel(month)) 1 — \(s.tape.count) in all. Older ones stay on your Mac."
-                     : "The \(s.tape.count) most recent — the full ledger stays on your Mac.")
+                     ? "Every transaction since \(Self.previousLabel(month)) 1 — \(s.tape.count) in all.\(companion.isStandalone ? "" : " Older ones stay on your Mac.")"
+                     : "The \(s.tape.count) most recent\(companion.isStandalone ? "." : " — the full ledger stays on your Mac.")")
                     .font(F.body(12))
                     .foregroundStyle(T.muted)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -1375,12 +1386,14 @@ struct CompanionActivityView: View {
         let out = g.txns.filter { CompanionModel.isSpend($0, index) }.reduce(0) { $0 - $1.cents }
         let inn = g.txns.filter { CompanionModel.isIncome($0, index) }.reduce(0) { $0 + $1.cents }
         let relative = g.day == "Today" || g.day == "Yesterday"
+        let upcoming = CompanionModel.daysAgo(g.ts) < 0
         let net = [inn > 0 ? "+\(inn.dollars.money())" : nil, out > 0 ? "−\(out.dollars.money())" : nil]
             .compactMap { $0 }.joined(separator: "  ")
         let shared = Set((companion.summary?.shared ?? []).map(\.txnId))
         return VStack(spacing: 0) {
             RuleLabel(
-                leading: relative ? "\(g.day) · \(CompanionFormat.weekday(g.ts))" : g.day,
+                leading: upcoming ? "Upcoming · \(CompanionFormat.weekday(g.ts))"
+                    : relative ? "\(g.day) · \(CompanionFormat.weekday(g.ts))" : g.day,
                 trailing: net.isEmpty ? nil : net,
                 mono: true
             )
@@ -1388,6 +1401,7 @@ struct CompanionActivityView: View {
             .accessibilityAddTraits(.isHeader)
             ForEach(g.txns) { t in
                 ActivityRow(txn: t, index: index, dot: dots[t.category] ?? T.muted, split: shared.contains(t.id))
+                    .editableTransaction(t)
                     .contextMenu {
                         // Long-press a purchase to split it — the dinner you
                         // fronted is usually spotted here, not in Shared.
@@ -1420,14 +1434,19 @@ struct CompanionActivityView: View {
     /// Earned against spent across what's in view. Transfers — card
     /// payments, moves between your own accounts, fronted shares — are
     /// neither, and are counted on their own so they're visibly not ignored.
+    /// Purchases are split as "Out" counts them: settled and dated up to
+    /// today; pending and future-dated ones are listed apart
+    /// (`CompanionModel.purchases`), so this line and "Out" agree.
     private func flowLine(_ s: Summary, scope: [Summary.Txn], month: CompanionModel.Month, index: [String: Summary.Category]) -> some View {
-        let spent = scope.filter { CompanionModel.isSpend($0, index) }
+        let buys = CompanionModel.purchases(scope, index)
         let earned = scope.filter { CompanionModel.isIncome($0, index) }
         let moved = scope.filter { CompanionModel.flow($0, index) == .transfer }
-        let out = spent.reduce(0) { $0 - $1.cents }
         let inn = earned.reduce(0) { $0 + $1.cents }
+        let held = buys.held.isEmpty ? Text("")
+            : Text("  ·  \(buys.held.count) pending or upcoming ") + Text(buys.heldCents.dollars.moneyCompact()).foregroundStyle(T.paper) + Text(", not in Out yet")
         return (Text(s.hasFullLedger ? "\(scopeLabel(month))  " : "On this tape  ")
-            + Text("\(spent.count) purchase\(spent.count == 1 ? "" : "s") ") + Text(out.dollars.moneyCompact()).foregroundStyle(T.paper)
+            + Text("\(buys.counted.count) purchase\(buys.counted.count == 1 ? "" : "s") ") + Text(buys.countedCents.dollars.moneyCompact()).foregroundStyle(T.paper)
+            + held
             + Text("  ·  \(earned.count) deposit\(earned.count == 1 ? "" : "s") ") + Text("+\(inn.dollars.moneyCompact())").foregroundStyle(T.jade)
             + Text("  ·  \(moved.count) transfer\(moved.count == 1 ? "" : "s"), not counted"))
             .font(F.mono(11))
@@ -1481,16 +1500,28 @@ struct CompanionActivityView: View {
 struct CompanionBudgetsView: View {
     @EnvironmentObject private var companion: CompanionStore
     @State private var open: CompanionModel.CategorySpend?
+    @State private var managing = false
 
     var body: some View {
         let month = CompanionModel.Month()
         let daysLeft = max(0, month.daysInMonth - month.dayOfMonth)
 
-        BScreen("Budgets", eyebrow: "\(month.label) · \(daysLeft) day\(daysLeft == 1 ? "" : "s") left") {
+        BScreen("Budgets", eyebrow: "\(month.label) · \(daysLeft) day\(daysLeft == 1 ? "" : "s") left", trailing: {
+            if companion.isStandalone {
+                IconChip(systemName: "slider.horizontal.3", label: "Edit budgets") { managing = true }
+            }
+        }) {
             CompanionStatusLine()
             if let s = companion.summary {
-                if s.budgets.isEmpty {
-                    EmptyState(symbol: "chart.pie", title: "No budgets yet", message: "Set budgets on your Mac and they'll appear here, paced against the month.")
+                if s.budgets.isEmpty && companion.isStandalone {
+                    EmptyState(symbol: "chart.pie", title: "No budgets yet",
+                               message: "Give a category a monthly amount and it appears here, paced against the month.") {
+                        PillButton(title: "Set a budget", systemImage: "plus", role: .primary) { managing = true }
+                    }
+                    .rise(0)
+                } else if s.budgets.isEmpty {
+                    EmptyState(symbol: "chart.pie", title: "No budgets yet",
+                               message: "Set budgets on your Mac and they'll appear here, paced against the month.")
                         .rise(0)
                 } else {
                     let pos = CompanionModel.budgetPosition(s)
@@ -1508,6 +1539,7 @@ struct CompanionBudgetsView: View {
         .sheet(item: $open) { row in
             if let s = companion.summary { CategorySpendSheet(row: row, summary: s, month: month) }
         }
+        .sheet(isPresented: $managing) { BudgetsManagerSheet() }
     }
 
     /// Left across every budget, and the Mac's reading of the pace.
@@ -1627,6 +1659,7 @@ struct CompanionHoldingsView: View {
     @EnvironmentObject private var companion: CompanionStore
     @EnvironmentObject private var live: LiveQuotes
     @State private var openSymbol: String?
+    @State private var openGamma: String?
 
     var body: some View {
         // Values follow live quotes between syncs; positions the Mac sent no
@@ -1637,14 +1670,18 @@ struct CompanionHoldingsView: View {
             if let book {
                 let s = book.summary
                 if s.positions.isEmpty && s.investments == nil {
-                    EmptyState(symbol: "chart.line.uptrend.xyaxis", title: "No holdings", message: "Investment accounts linked on your Mac show up here.")
+                    EmptyState(symbol: "chart.line.uptrend.xyaxis", title: "No holdings", message: companion.isStandalone
+                                   ? "Investment accounts from your connected banks show up here."
+                                   : "Investment accounts linked on your Mac show up here.")
                         .rise(0)
+                    gammaEntries(s).rise(1)
                 } else {
                     header(s, book: book).rise(0)
                     if !s.positions.isEmpty { positions(s).rise(1) }
                     movers(s).rise(2)
-                    if let inv = s.investments, !inv.sectors.isEmpty { sectors(inv, colors: sectorColors(s)).rise(3) }
-                    Text("Read-only. Cost basis and lots stay on your Mac.")
+                    gammaEntries(s).rise(3)
+                    if let inv = s.investments, !inv.sectors.isEmpty { sectors(inv, colors: sectorColors(s)).rise(4) }
+                    Text(companion.isStandalone ? "Read-only." : "Read-only. Cost basis and lots stay on your Mac.")
                         .font(F.body(12)).foregroundStyle(T.muted).frame(maxWidth: .infinity, alignment: .leading)
                 }
             } else {
@@ -1659,6 +1696,22 @@ struct CompanionHoldingsView: View {
         .navigationDestination(item: $openSymbol) { symbol in
             if let s = companion.summary, let p = s.positions.first(where: { $0.symbol == symbol }) {
                 PositionDetailView(position: p, summary: s)
+            }
+        }
+        .navigationDestination(item: $openGamma) { ticker in
+            if let g = companion.summary?.gamma?.first(where: { $0.ticker == ticker }) {
+                CompanionGammaView(gamma: g)
+            }
+        }
+    }
+
+    /// The way into the gamma screens; absent until the Mac has recorded one.
+    @ViewBuilder
+    private func gammaEntries(_ s: Summary) -> some View {
+        if let gamma = s.gamma, !gamma.isEmpty {
+            GammaEntries(gamma: gamma) { ticker in
+                Haptics.tap()
+                openGamma = ticker
             }
         }
     }
@@ -1837,8 +1890,20 @@ struct CompanionSettingsView: View {
     }
 
     var body: some View {
-        BScreen("More", eyebrow: "Companion · \(version)") {
-            LinkCard().rise(0)
+        BScreen("More", eyebrow: "\(companion.isStandalone ? "budgetr" : "Companion") · \(version)") {
+            // Standalone: the banks are the source, not a Mac.
+            if companion.isStandalone {
+                ConnectionsSection().rise(0)
+                StandaloneEditEntries().rise(0)
+                DataPrivacySection().rise(1)
+            } else {
+                LinkCard().rise(0)
+                // The way out of paired mode: without it a phone that was
+                // already paired could never reach standalone.
+                ModeSwitchCard().rise(0)
+            }
+
+            AppearanceSection().rise(1)
 
             VStack(alignment: .leading, spacing: 8) {
                 SectionHeader(title: "Sync")
@@ -1849,7 +1914,7 @@ struct CompanionSettingsView: View {
                             "Status", companion.syncError ?? "Healthy",
                             tint: companion.syncError == nil ? T.jade : T.brass)
                         if let asOf = companion.summary?.asOf {
-                            row("desktopcomputer", "Mac's numbers from", CompanionFormat.ago(Date(timeIntervalSince1970: TimeInterval(asOf))), last: true)
+                            row(companion.isStandalone ? "iphone" : "desktopcomputer", companion.isStandalone ? "Numbers built" : "Mac's numbers from", CompanionFormat.ago(Date(timeIntervalSince1970: TimeInterval(asOf))), last: true)
                         }
                     }
                 }
@@ -1875,26 +1940,28 @@ struct CompanionSettingsView: View {
             .opacity(companion.refreshing ? 0.6 : 1)
             .rise(3)
 
-            HStack(alignment: .top, spacing: 10) {
-                Image(systemName: "lock.shield")
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(T.brass)
-                Text("Your Mac is the source of truth. This phone holds an end-to-end encrypted snapshot — the relay in between can never read it, and edits stay on the Mac.")
-                    .font(F.body(12))
-                    .foregroundStyle(T.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.brass.opacity(0.06)))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(T.brass.opacity(0.2), lineWidth: 0.75))
-            .rise(4)
+            if !companion.isStandalone {
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "lock.shield")
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(T.brass)
+                    Text("Your Mac is the source of truth. This phone holds an end-to-end encrypted snapshot — the relay in between can never read it, and edits stay on the Mac.")
+                        .font(F.body(12))
+                        .foregroundStyle(T.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.brass.opacity(0.06)))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(T.brass.opacity(0.2), lineWidth: 0.75))
+                .rise(4)
 
-            PillButton(title: "Unpair this phone", systemImage: "link.badge.plus", role: .destructive) {
-                Haptics.warning()
-                confirmingUnpair = true
+                PillButton(title: "Unpair this phone", systemImage: "link.badge.plus", role: .destructive) {
+                    Haptics.warning()
+                    confirmingUnpair = true
+                }
+                .rise(5)
             }
-            .rise(5)
 
             BrandMark(size: 22)
                 .opacity(0.5)
@@ -2000,7 +2067,7 @@ struct CompanionUpdateRequiredView: View {
     @EnvironmentObject private var companion: CompanionStore
 
     var body: some View {
-        BScreen("Update budgetr", eyebrow: "Companion") {
+        BScreen("Update budgetr", eyebrow: companion.isStandalone ? "budgetr" : "Companion") {
             Card {
                 EmptyState(
                     symbol: "arrow.down.app",

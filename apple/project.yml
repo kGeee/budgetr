@@ -13,7 +13,7 @@ settings:
   base:
     # The build number is stamped per upload by scripts/testflight.sh
     # (App Store Connect rejects a repeat), so "1" here is only the local default.
-    MARKETING_VERSION: "1.0.0"
+    MARKETING_VERSION: "1.1.0"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "5.0"
     CODE_SIGN_STYLE: Automatic
@@ -35,11 +35,21 @@ targets:
     supportedDestinations: [iOS, macOS]
     sources:
       - path: Budgetr
+    # The widgets ship inside the iPhone app only.
+    dependencies:
+      - target: BudgetrWidgets
+        destinationFilters: [iOS]
     # Keys Xcode's generated Info.plist has no build setting for. Merged with
     # the generated one (GENERATE_INFOPLIST_FILE stays on).
-    #  - ITSAppUsesNonExemptEncryption: the only crypto is AES-GCM over the
-    #    user's own data, which is exempt — declaring it here skips the export
-    #    compliance question on every TestFlight upload.
+    #  - ITSAppUsesNonExemptEncryption: false. The crypto on the device is
+    #    HTTPS through URLSession (the OS's), AES-GCM through CryptoKit (the
+    #    OS's), and one standard algorithm implemented in the app: NaCl
+    #    secretbox (XSalsa20-Poly1305, Sync/SecretBox.swift), which seals the
+    #    paired-Mac summary end to end through the relay. All of it protects
+    #    the user's own data; the app's primary function is personal finance,
+    #    not information security, which is the EAR Cat. 5 Pt. 2 Note 4
+    #    exclusion. Declaring it here skips the export compliance question on
+    #    every TestFlight upload. Revisit if the crypto's purpose changes.
     #  - UILaunchScreen: launch on the ink canvas, not a white flash.
     #  - NSAllowsLocalNetworking: a relay on the LAN (COMPANION_RELAY_URL
     #    pointed at a dev machine) is plain http; the hosted one is https.
@@ -69,17 +79,18 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: dev.budgetr.ios
         PRODUCT_NAME: Budgetr
         GENERATE_INFOPLIST_FILE: YES
-        # The sandbox entitlements are macOS-only. An iOS build carrying them
-        # fails App Store validation, so iOS signs with none (it needs none
-        # until CloudKit is switched back on).
+        # The sandbox entitlements are macOS-only; an iOS build carrying them
+        # fails App Store validation. iOS carries only the App Group it shares
+        # with its widgets (group.dev.budgetr.ios).
         "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": Budgetr/Support/Budgetr.entitlements
+        "CODE_SIGN_ENTITLEMENTS[sdk=iphone*]": Budgetr/Support/Budgetr-iOS.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         INFOPLIST_KEY_CFBundleDisplayName: Budgetr
         INFOPLIST_KEY_LSApplicationCategoryType: "public.app-category.finance"
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
-        # The app is dark by design; launch and system chrome agree with it.
-        INFOPLIST_KEY_UIUserInterfaceStyle: Dark
+        # No UIUserInterfaceStyle: the app follows the device's light or dark
+        # setting unless the user picks one in More > Appearance.
         INFOPLIST_KEY_NSCameraUsageDescription: "budgetr uses the camera to scan your Mac's pairing code and to photograph receipts for splitting a bill. Photos are read on this iPhone and not uploaded."
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait"
         # iPad multitasking requires all four; App Store validation rejects fewer.
@@ -92,6 +103,28 @@ targets:
         INFOPLIST_KEY_UIFileSharingEnabled: YES
         INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: YES
         # INFOPLIST_KEY_UIBackgroundModes: "remote-notification"  # restore when CloudKit re-enabled
+
+  # Home Screen and Lock Screen widgets. They only read the payload the app
+  # leaves in the shared App Group (Budgetr/Widgets) — no network, no keys.
+  BudgetrWidgets:
+    type: app-extension
+    supportedDestinations: [iOS]
+    sources:
+      - path: BudgetrWidgets
+      - path: Budgetr/Widgets/WidgetPayload.swift
+    info:
+      path: BudgetrWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Budgetr
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.budgetr.ios.widgets
+        CODE_SIGN_ENTITLEMENTS: BudgetrWidgets/BudgetrWidgets.entitlements
+        SKIP_INSTALL: YES
 
   BudgetrTests:
     type: bundle.unit-test
@@ -109,6 +142,7 @@ targets:
       - path: Tests
       - path: Budgetr/Domain/MonthSummary.swift
       - path: Budgetr/Domain/BudgetPacing.swift
+      - path: Budgetr/Domain/FixedBills.swift
       - path: Budgetr/Domain/CategoryMapping.swift
       # The companion wire format — crypto, pairing, the Summary contract and
       # its derivations — is pure Foundation too, and the part most worth
@@ -120,6 +154,21 @@ targets:
       - path: Budgetr/Sync/Outbox.swift
       - path: Budgetr/Sync/Receipt.swift
       - path: Budgetr/Domain/CategorySpend.swift
+      # What the widgets are fed — has to agree with the screens.
+      - path: Budgetr/Widgets/WidgetPayload.swift
+      - path: Budgetr/Widgets/WidgetPayloadBuilder.swift
+      # Standalone iPhone (bank sync → Core Data ledger → on-device Summary).
+      # Everything under Budgetr/Bank compiles into the tests, so it must stay
+      # free of SwiftUI/UIKit: Foundation, CoreData, Security, CryptoKit only.
+      # The model and the stack come along so ledger sync and SummaryBuilder can
+      # be tested against an in-memory store (PersistenceController(inMemory:)).
+      - path: Budgetr/Bank
+      - path: Budgetr/Persistence/Model.xcdatamodeld
+      - path: Budgetr/Persistence/PersistenceController.swift
+      - path: Budgetr/Services/KeychainStore.swift
+      # The SimpleFIN onboarding's decisions (steps, saved progress, token
+      # check, error advice) — Foundation only, no SwiftUI.
+      - path: Budgetr/Features/Connect/Onboarding/OnboardingLogic.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.budgetr.app.tests

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Upload } from "lucide-react";
 import { PageHead } from "@/components/page-head";
 import { Hero, Mark, Stat, StatStrip, Verdict } from "@/components/ui/statement";
 import { MatchesReview } from "@/components/transactions/matches-review";
@@ -20,6 +21,16 @@ import { suggestMatches } from "@/lib/matching";
 import { getIncludePending } from "@/lib/pending";
 import { ledgerVerdict, reviewVerdict, type StatementVerdict } from "@/lib/transactions-verdict";
 import { formatCurrency } from "@/lib/utils";
+
+/** The way in for people without a bank link (or with history from another app). */
+const importLink = (
+  <Link
+    href="/transactions/import"
+    className="inline-flex items-center gap-1.5 rounded-full border border-line px-3.5 py-1.5 text-sm text-[var(--paper)] transition hover:border-[var(--brass-dim)]"
+  >
+    <Upload size={15} /> Import
+  </Link>
+);
 
 /** A verdict as a sentence, its amount formatted here so privacy mode holds. */
 function VerdictLine({ v }: { v: StatementVerdict }) {
@@ -113,7 +124,7 @@ export default async function TransactionsPage({
     const inn = queue.reduce((s, t) => s + Math.max(-t.amount, 0), 0);
     return (
       <div className="space-y-9">
-        <PageHead title="Transactions" />
+        <PageHead title="Transactions" action={importLink} />
         <section className="rise space-y-5" aria-label="To review">
           <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
             <Hero
@@ -205,7 +216,7 @@ export default async function TransactionsPage({
 
   return (
     <div className="space-y-7">
-      <PageHead title="Transactions" />
+      <PageHead title="Transactions" action={importLink} />
       <TransactionsTable
         dock
         transactions={txns}

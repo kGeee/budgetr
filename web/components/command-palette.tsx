@@ -54,6 +54,7 @@ function destinations(tradingDesk: boolean, webDemo: boolean): Item[] {
     go("Home", "/overview", "overview dashboard net worth"),
     go("Transactions", "/transactions", "ledger activity"),
     go("Transactions · Review queue", "/transactions?view=review", "inbox unreviewed matches"),
+    go("Transactions · Import", "/transactions/import", "csv ofx qfx ynab actual budget upload"),
     go("Spending", "/spending", "categories vendors insights report"),
     go("Budgets", "/budgets", "envelopes goals pace"),
     go("Plan · This month", "/plan", "forecast cashflow"),

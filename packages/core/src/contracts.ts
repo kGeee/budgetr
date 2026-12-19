@@ -105,6 +105,45 @@ export interface Summary {
    * ledger — the phone only lays them out. Optional: older desktops omit it.
    */
   recaps?: RecapSummary[];
+  /**
+   * Dealer gamma for the nearest expiry of the symbols last opened on the
+   * desktop's Gamma desk, newest first; ≤ MAX_GAMMA. Market-wide figures worked
+   * out from the public chain — nothing about your own legs rides along.
+   * Optional: older desktops, and ones that never opened the desk, omit it.
+   */
+  gamma?: GammaSummary[];
+}
+
+/**
+ * One symbol's nearest-expiry gamma. Prices are cents; gamma figures are whole
+ * dollars of dealer exposure per 1% move, signed (calls +, puts −).
+ */
+export interface GammaSummary {
+  ticker: string;
+  asOf: number; // unix seconds of the snapshot this was read from
+  expiries: string[]; // YYYY-MM-DD the scope resolved to; ≤ MAX_GAMMA_EXPIRIES
+  spot: number; // cents
+  call: number;
+  put: number;
+  net: number;
+  callWall?: number; // cents
+  putWall?: number; // cents
+  flip?: number; // cents
+  rows: GammaStrike[]; // ascending by strike, centred on spot; ≤ MAX_GAMMA_ROWS
+  session: GammaPoint[]; // net through the session, ascending; ≤ MAX_GAMMA_POINTS
+}
+
+export interface GammaStrike {
+  strike: number; // cents
+  call: number;
+  put: number;
+  net: number;
+}
+
+export interface GammaPoint {
+  t: number; // unix seconds
+  net: number;
+  spot: number; // cents
 }
 
 /** One period's recap. Percentages travel as basis points (integers). */
@@ -469,6 +508,10 @@ export const MAX_RECAPS = 6;
 export const MAX_RECAP_MONTHS = 12;
 export const MAX_RECAP_ROWS = 6;
 export const MAX_RECAP_POINTS = 48;
+export const MAX_GAMMA = 2;
+export const MAX_GAMMA_EXPIRIES = 4;
+export const MAX_GAMMA_ROWS = 25;
+export const MAX_GAMMA_POINTS = 82;
 /**
  * Ceiling for a receipt photo, before base64. Every other op is a small JSON
  * object; this one carries an image, and an unbounded upload through a shared

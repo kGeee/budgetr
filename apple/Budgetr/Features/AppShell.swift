@@ -68,16 +68,23 @@ final class AppModel: ObservableObject {
 /// so switching sections costs one tap and the current one is always visible.
 /// Regular width (iPad, Mac) keeps the sidebar, which is right there.
 ///
-/// On iOS, pairing with the Mac comes first: a paired phone shows the Mac's
-/// published summary; an unpaired one with no ledger opens on the pairing
-/// screen, with the .db import and sample data as the quieter ways in.
+/// On iOS, a paired phone shows the Mac's published summary; an unpaired one
+/// with no ledger and no bank connection opens on the first-run choice
+/// (connect a bank, or pair with the Mac), with the .db import and sample data
+/// as the quieter ways in on the pairing screen.
 struct AppShell: View {
     @Environment(\.managedObjectContext) private var context
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var app = AppModel()
     @StateObject private var companion = CompanionRuntime.store
     @StateObject private var live = LiveQuotes()
+    @StateObject private var connect = ConnectModel(manager: BankRegistration.manager)
     @AppStorage(SampleData.flagKey) private var sampleLoaded = false
+    @AppStorage(Appearance.key) private var appearance: Appearance = .system
+    /// The first-run SimpleFIN flow's saved step. The first sync fills the
+    /// ledger while the flow is still on screen; it stays up until the user
+    /// finishes or backs out of it (`OnboardingProgress.holdsShell`).
+    @AppStorage(OnboardingProgress.key(.firstRun)) private var onboardingData: Data?
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
@@ -107,11 +114,12 @@ struct AppShell: View {
             .environmentObject(app)
             .environmentObject(companion)
             .environmentObject(live)
+            .environmentObject(connect)
             // EmptyStorePrompt (from the 0.15 first-run work) opens the importer
             // through the environment; route it to the one importer AppModel owns.
             .environment(\.triggerImport, { app.showingImporter = true })
             .tint(T.jade)
-            .preferredColorScheme(.dark)
+            .preferredColorScheme(appearance.scheme)
             .fileImporter(isPresented: $app.showingImporter, allowedContentTypes: [Self.ledgerType]) { result in
                 app.importLedger(result, context: context)
             }
@@ -155,6 +163,12 @@ struct AppShell: View {
             }
     }
 
+    private var onboardingHoldsConnection: Bool {
+        guard let onboardingData,
+              let saved = try? JSONDecoder().decode(OnboardingProgress.self, from: onboardingData) else { return false }
+        return saved.holdsShell
+    }
+
     @ViewBuilder
     private var shell: some View {
         #if os(iOS)
@@ -164,8 +178,8 @@ struct AppShell: View {
         case .updateRequired:
             NavigationStack { CompanionUpdateRequiredView() }
         case .unpaired:
-            if anyTransaction.isEmpty {
-                NavigationStack { PairingView() }
+            if (anyTransaction.isEmpty && !connect.hasConnections) || onboardingHoldsConnection {
+                NavigationStack { ConnectChoiceView() }
             } else if sizeClass == .compact {
                 PhoneTabs()
             } else {

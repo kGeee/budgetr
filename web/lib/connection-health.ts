@@ -20,7 +20,10 @@
 
 import { db } from "@/db";
 import { accounts, items } from "@/db/schema";
-import { eq, sql } from "drizzle-orm";
+import { inArray, sql } from "drizzle-orm";
+
+/** Item sources that are real, synced connections (not the 'manual' container). */
+export const LINKED_SOURCES = ["plaid", "simplefin"];
 
 /** Days without a successful refresh before a live connection reads as stale. */
 export const STALE_AFTER_DAYS = 3;
@@ -40,6 +43,8 @@ export type ConnectionHealth = {
   /** Whole days since that success. Infinity when there has never been one. */
   daysSinceSuccess: number;
   accountCount: number;
+  /** Which kind of link this is ("plaid" | "simplefin"); absent means Plaid. */
+  source?: string;
 };
 
 /**
@@ -59,7 +64,20 @@ const ERROR_COPY: Record<string, string> = {
   INVALID_ACCESS_TOKEN: "This link is no longer valid and needs to be recreated.",
   INSTITUTION_DOWN: "The bank's connection is down. This usually resolves on its own.",
   INSTITUTION_NOT_RESPONDING: "The bank isn't responding. Try again shortly.",
+  // SimpleFIN (codes set by lib/integrations/simplefin.ts).
+  SIMPLEFIN_ACCESS_REVOKED:
+    "SimpleFIN no longer accepts this connection. It may have been disabled in SimpleFIN; paste a new setup token in Settings to reconnect.",
+  SIMPLEFIN_PAYMENT_REQUIRED:
+    "SimpleFIN says the subscription behind this connection needs payment. Renew it with SimpleFIN, then sync again.",
+  SIMPLEFIN_UNREACHABLE: "budgetr couldn't reach SimpleFIN. It will try again on the next sync.",
+  SIMPLEFIN_BAD_RESPONSE: "SimpleFIN sent a response budgetr couldn't read. It will try again on the next sync.",
+  SIMPLEFIN_BAD_ACCESS_URL:
+    "The saved SimpleFIN access can't be read. Paste a new setup token in Settings to reconnect.",
 };
+
+/** `items.error` values starting with this are SimpleFIN's own words — its
+ * errlist, which it asks apps to always show — so they're displayed as-is. */
+const VERBATIM_PREFIX = "simplefin:";
 
 const DAY_MS = 86_400_000;
 
@@ -83,6 +101,8 @@ export type ItemFacts = {
   institutionName: string | null;
   status: string;
   error: string | null;
+  /** "plaid" | "simplefin". Optional so older callers default to Plaid. */
+  source?: string;
 };
 
 /** Per-item account aggregates: how many, and when they last refreshed. */
@@ -108,6 +128,7 @@ export function classifyConnection(
   const daysSinceSuccess = lastSuccessAt ? daysBetween(lastSuccessAt, now) : Infinity;
   const institutionName = item.institutionName ?? "Unnamed institution";
   const accountCount = stats.count;
+  const source = item.source ?? "plaid";
 
   if (item.status === "error") {
     const code = item.error ?? null;
@@ -117,11 +138,13 @@ export function classifyConnection(
       state: "error",
       errorCode: code,
       message:
+        (code?.startsWith(VERBATIM_PREFIX) ? code.slice(VERBATIM_PREFIX.length).trim() || null : null) ??
         (code && ERROR_COPY[code]) ??
         (code ? `Your bank returned ${code}.` : "This connection is failing."),
       lastSuccessAt,
       daysSinceSuccess,
       accountCount,
+      source,
     };
   }
 
@@ -137,6 +160,7 @@ export function classifyConnection(
     lastSuccessAt,
     daysSinceSuccess,
     accountCount,
+    source,
   };
 }
 
@@ -145,7 +169,7 @@ export function classifyConnection(
  * take `[0]` for the single most urgent thing to say.
  */
 export function getConnectionHealth(now = Date.now()): ConnectionHealth[] {
-  const rows = db.select().from(items).where(eq(items.source, "plaid")).all();
+  const rows = db.select().from(items).where(inArray(items.source, LINKED_SOURCES)).all();
 
   // Deliberately a separate grouped query rather than a correlated subquery:
   // inside a `sql` template Drizzle emits column names unqualified, so
@@ -176,6 +200,7 @@ export function getConnectionHealth(now = Date.now()): ConnectionHealth[] {
         institutionName: r.institutionName,
         status: r.status,
         error: r.error,
+        source: r.source,
       },
       stats.get(r.id) ?? { count: 0, lastSuccess: null },
       now,

@@ -101,7 +101,7 @@ nothing errors.
 
 ## What the rig can't do
 
-- **The options desk.** Its screens price off a live CBOE chain and the seeder
+- **The options desk.** Its screens price off a live Alpaca chain and the seeder
   has none — hand-recorded during market hours, see `../../README.md`.
 - **Anything outside the browser.** Finder windows, the desktop app's menus, the
   phone. Shots calling for those get a slate at the right length so the cut still

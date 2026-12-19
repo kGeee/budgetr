@@ -296,7 +296,10 @@ export function BudgetsView({
         <div className="mt-2 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3.5 text-[13px] text-[var(--muted)]">
           <span className="max-w-[62ch]">
             Click any budget figure to change it
-            {hasFixed ? "" : ", or to mark a bill like rent as fixed so it stays out of the pace"}.{" "}
+            {hasFixed
+              ? ". A bill that lands in one charge, like rent, is kept out of the pace"
+              : ", or to mark a bill like rent as fixed so it stays out of the pace"}
+            .{" "}
             {budgeted.length > 0 &&
               (rolloverCount === 0
                 ? "Rollover is off for every category."
@@ -477,6 +480,8 @@ function Pace({
   // Same rule as the verdict: narrow to flexible only when some budget is fixed
   // and some is not.
   const flexibleOnly = !focused && fixedIds.length > 0 && flexibleBudget > 0.005;
+  // A fixed bill in focus has no pace to keep: it is drawn against its limit.
+  const bill = Boolean(focused?.fixed);
   const budget = focused ? (focused.budget ?? 0) : flexibleOnly ? flexibleBudget : totalBudget;
   const focusId = focused?.categoryId ?? null;
   const fixedKey = fixedIds.join("|");
@@ -498,8 +503,15 @@ function Pace({
 
   if (budget <= 0 && !focused) return null;
 
-  const title = focused ? `${focused.name} pace` : flexibleOnly ? "Flexible pace" : "Spending pace";
-  const { spentToDate, paceToDate, projected, aheadOfPace } = series;
+  const title = focused
+    ? bill
+      ? `${focused.name} this month`
+      : `${focused.name} pace`
+    : flexibleOnly
+      ? "Flexible pace"
+      : "Spending pace";
+  const { spentToDate, paceToDate, projected } = series;
+  const aheadOfPace = bill ? spentToDate - budget > 0.005 : series.aheadOfPace;
 
   return (
     <div className="flex min-w-0 flex-[1.4_1_420px] flex-col gap-2.5">
@@ -532,16 +544,23 @@ function Pace({
           {budget > 0 && (
             <span className="flex items-center gap-1.5">
               <span aria-hidden className="w-3.5 border-t-2 border-dashed border-[var(--muted)]" />
-              Even pace
+              {bill ? "Budget" : "Even pace"}
             </span>
           )}
         </span>
       </div>
 
-      <PaceChart series={series} budget={budget} label={title} />
+      <PaceChart series={series} budget={budget} label={title} flat={bill} />
 
       <p className="text-xs text-[var(--muted)]" suppressHydrationWarning>
-        {budget > 0 ? (
+        {bill && budget > 0 ? (
+          <>
+            <span className="mono text-[var(--paper)]">{formatCurrency(spentToDate)}</span> of{" "}
+            <span className="mono">{formatCurrency(budget)}</span>{" "}
+            {spentToDate <= 0.005 ? "· not paid yet" : "has gone out"} · a fixed cost, so there&rsquo;s
+            no pace to keep
+          </>
+        ) : budget > 0 ? (
           <>
             <span className="mono text-[var(--paper)]">{formatCurrency(spentToDate)}</span> spent
             against <span className="mono">{formatCurrency(paceToDate)}</span> at an even pace ·
@@ -855,7 +874,11 @@ function Editor({
         {error ? (
           <span className="text-[var(--coral)]">{error}</span>
         ) : kind === "category" && limited ? (
-          "Fixed is for bills that land in one charge, like rent: read as paid or not, and left out of the pace. Clear the amount to remove the budget."
+          row.fixedDetected ? (
+            "This has been landing in one charge each month, so it is read as paid or not and left out of the pace. Switch fixed cost off to pace it like everyday spending."
+          ) : (
+            "Fixed is for bills that land in one charge, like rent: read as paid or not, and left out of the pace. Clear the amount to remove the budget."
+          )
         ) : (
           "Clear the amount to remove this budget."
         )}
@@ -900,7 +923,7 @@ function FixedToggle({ row }: { row: EnvelopeRow }) {
       className={cn(SWITCH, enabled ? SWITCH_ON : SWITCH_OFF)}
     >
       <Lock size={12} aria-hidden />
-      Fixed cost {enabled ? "on" : "off"}
+      Fixed cost {enabled ? (row.fixedDetected ? "on · detected" : "on") : "off"}
     </button>
   );
 }

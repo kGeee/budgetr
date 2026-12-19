@@ -9,6 +9,18 @@ struct BudgetrApp: App {
         // Registered before any view resolves a font, or every label silently falls
         // back to the system face and the app stops looking like budgetr.
         FontLoader.registerAll()
+        // Standalone iPhone: both seams are registered before the shell first
+        // touches `CompanionRuntime.store`, which reads them in its init. The
+        // provider goes first — it alone decides whether standalone is in
+        // effect (`isStandalone`); the bank stack only feeds the ledger.
+        // Paired installs keep `AppMode.paired` and never call either.
+        // Recaps are built by the base builder; StandaloneEditing wraps it so
+        // the summary also carries people/shared and appliedOpIds.
+        CompanionStore.standaloneSummaryProvider = SummaryBuilder(persistence: PersistenceController.shared, timeZone: .autoupdatingCurrent, countUncategorized: true).includingRecaps()
+        // Edits on the phone: wraps the provider above so the summary carries
+        // shared expenses, and registers the ledger editor and op applier.
+        StandaloneEditing.registerLive()
+        BankRegistration.registerLive()
         #if os(iOS)
         Self.styleSystemChrome()
         #endif
@@ -39,8 +51,9 @@ struct BudgetrApp: App {
     /// app's faces (pushed screens, sheets), and search fields and pickers
     /// tinted to match, so nothing on screen falls back to San Francisco blue.
     private static func styleSystemChrome() {
-        let paper = UIColor(red: 0xEC / 255, green: 0xE7 / 255, blue: 0xDA / 255, alpha: 1)
-        let jade = UIColor(red: 0x6F / 255, green: 0xE3 / 255, blue: 0xA6 / 255, alpha: 1)
+        // Dynamic, so the bars follow light and dark along with everything else.
+        let paper = UIColor(T.paper)
+        let jade = UIColor(T.jade)
 
         let bar = UINavigationBarAppearance()
         bar.configureWithTransparentBackground()
@@ -60,9 +73,9 @@ struct BudgetrApp: App {
 
         let scrolled = bar.copy()
         scrolled.configureWithDefaultBackground()
-        scrolled.backgroundEffect = UIBlurEffect(style: .systemUltraThinMaterialDark)
-        scrolled.backgroundColor = UIColor(red: 0x08 / 255, green: 0x0B / 255, blue: 0x0A / 255, alpha: 0.55)
-        scrolled.shadowColor = UIColor(red: 0x2B / 255, green: 0x35 / 255, blue: 0x31 / 255, alpha: 1)
+        scrolled.backgroundEffect = UIBlurEffect(style: .systemUltraThinMaterial)
+        scrolled.backgroundColor = UIColor(T.ink).withAlphaComponent(0.55)
+        scrolled.shadowColor = UIColor(T.line)
         if let title = UIFont(name: "HankenGrotesk-SemiBold", size: 16) {
             scrolled.titleTextAttributes = [.font: title, .foregroundColor: paper]
         }

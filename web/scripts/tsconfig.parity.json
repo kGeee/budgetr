@@ -1,0 +1,10 @@
+{
+  "//": "Used only by scripts/export-parity-fixture.ts: builds the summary with this checkout's packages/core source, not whatever node_modules/@budgetr/core links to.",
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["../*"],
+      "@budgetr/core": ["../../packages/core/src/index.ts"]
+    }
+  }
+}

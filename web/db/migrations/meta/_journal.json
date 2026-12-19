@@ -169,6 +169,27 @@
       "when": 1794736159042,
       "tag": "0023_pink_punisher",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1796865110005,
+      "tag": "0024_bank_imports",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1797047283574,
+      "tag": "0025_flippant_pandemic",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "6",
+      "when": 1797059986161,
+      "tag": "0026_budget_fixed_auto",
+      "breakpoints": true
     }
   ]
 }

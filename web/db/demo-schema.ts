@@ -62,7 +62,7 @@ CREATE TABLE "budget_rollovers" (
 CREATE TABLE "budgets" (
 	"id" text PRIMARY KEY NOT NULL,
 	"category_id" text NOT NULL,
-	"amount" real NOT NULL, "rollover" integer DEFAULT false NOT NULL, "fixed" integer DEFAULT false NOT NULL,
+	"amount" real NOT NULL, "rollover" integer DEFAULT false NOT NULL, "fixed" integer DEFAULT false NOT NULL, "fixed_auto" integer DEFAULT true NOT NULL,
 	FOREIGN KEY ("category_id") REFERENCES "categories"("id") ON UPDATE no action ON DELETE cascade
 );
 CREATE TABLE "categories" (
@@ -122,6 +122,23 @@ CREATE TABLE "fire_settings" (
 	"monthly_contribution" real,
 	"target_retirement_age" integer,
 	"updated_at" integer NOT NULL
+);
+CREATE TABLE "gamma_snapshots" (
+	"id" integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	"ticker" text NOT NULL,
+	"scope" text NOT NULL,
+	"date" text NOT NULL,
+	"bucket" integer NOT NULL,
+	"spot" real NOT NULL,
+	"call_gex" real NOT NULL,
+	"put_gex" real NOT NULL,
+	"net_gex" real NOT NULL,
+	"call_wall" real,
+	"put_wall" real,
+	"flip" real,
+	"expiries" text NOT NULL,
+	"ladder" text NOT NULL,
+	"captured_at" integer NOT NULL
 );
 CREATE TABLE "holding_cost_basis_overrides" (
 	"holding_id" text PRIMARY KEY NOT NULL,
@@ -395,7 +412,7 @@ CREATE TABLE "transactions" (
 	"category" text,
 	"category_detailed" text,
 	"pending" integer DEFAULT false NOT NULL,
-	"payment_channel" text, "reviewed" integer DEFAULT false NOT NULL, "user_category_id" text REFERENCES categories(id), "notes" text,
+	"payment_channel" text, "reviewed" integer DEFAULT false NOT NULL, "user_category_id" text REFERENCES categories(id), "notes" text, "import_batch_id" text REFERENCES import_batches(id),
 	FOREIGN KEY ("account_id") REFERENCES "accounts"("id") ON UPDATE no action ON DELETE cascade
 );
 CREATE TABLE "vendor_group_members" (
@@ -437,6 +454,8 @@ CREATE INDEX "dashboard_widgets_dash_idx" ON "dashboard_widgets" ("dashboard_id"
 CREATE UNIQUE INDEX "dismissed_alert_key_idx" ON "dismissed_alerts" ("alert_key");
 CREATE UNIQUE INDEX "expense_shares_pair_idx" ON "expense_shares" ("shared_expense_id","person_id");
 CREATE INDEX "expense_shares_person_idx" ON "expense_shares" ("person_id");
+CREATE INDEX "gamma_snap_day_idx" ON "gamma_snapshots" ("ticker","scope","date");
+CREATE UNIQUE INDEX "gamma_snap_key_idx" ON "gamma_snapshots" ("ticker","scope","bucket");
 CREATE INDEX "holdings_account_idx" ON "holdings" ("account_id");
 CREATE INDEX "invtx_account_idx" ON "investment_transactions" ("account_id");
 CREATE INDEX "invtx_batch_idx" ON "investment_transactions" ("import_batch_id");
@@ -461,6 +480,7 @@ CREATE INDEX "transaction_tags_tag_idx" ON "transaction_tags" ("tag_id");
 CREATE INDEX "tx_account_idx" ON "transactions" ("account_id");
 CREATE INDEX "tx_date_idx" ON "transactions" ("date");
 CREATE INDEX "tx_reviewed_idx" ON "transactions" ("reviewed");
+CREATE INDEX "tx_import_batch_idx" ON "transactions" ("import_batch_id");
 CREATE INDEX "tx_splits_category_idx" ON "transaction_splits" ("category_id");
 CREATE INDEX "tx_splits_txn_idx" ON "transaction_splits" ("transaction_id");
 CREATE INDEX "txn_matches_a_idx" ON "transaction_matches" ("txn_a_id");

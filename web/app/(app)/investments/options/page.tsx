@@ -1,5 +1,6 @@
 import { PageHead } from "@/components/page-head";
 import { OptionsToolTabs } from "@/components/investments-tabs";
+import { ChainIssueNote } from "@/components/options/chain-issue-note";
 import { OptionsPositionsView } from "@/components/options/options-positions-view";
 import { LivePricesProvider } from "@/components/portfolio/live-prices";
 import type { HoldingRow } from "@/components/portfolio/portfolio-view";
@@ -8,8 +9,8 @@ import { parseOccSymbol } from "@/lib/options";
 import { loadOptionChainContext } from "@/lib/options-desk";
 
 export const dynamic = "force-dynamic";
-// Holdings come from the DB (always fresh); the chain fetches should ride the
-// 30m Data Cache rather than being forced no-store by `force-dynamic`.
+// Holdings come from the DB (always fresh); lib/option-chain.ts reuses a
+// chain for 30m. This lets the quote fetches keep their own cache lifetimes.
 export const fetchCache = "default-cache";
 
 /**
@@ -41,6 +42,7 @@ export default async function OptionsPositionsPage() {
     <div className="space-y-7">
       <OptionsToolTabs />
       <PageHead title="Options" />
+      {chain.issue && <ChainIssueNote issue={chain.issue} />}
       <LivePricesProvider symbols={underlyings}>
         <OptionsPositionsView
           legs={legs}

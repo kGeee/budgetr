@@ -9,8 +9,8 @@ import { VolMode } from "./_modes/vol-mode";
 import { LeapsMode } from "./_modes/leaps-mode";
 
 export const dynamic = "force-dynamic";
-// Holdings come from the DB (fresh), but the option-chain fetch should hit the
-// 30m Data Cache rather than being forced no-store by `force-dynamic`.
+// Holdings come from the DB (fresh), and lib/option-chain.ts reuses a
+// chain for 30m. This lets the quote fetches keep their own cache lifetimes.
 export const fetchCache = "default-cache";
 
 type Mode = "chain" | "vol" | "leaps";

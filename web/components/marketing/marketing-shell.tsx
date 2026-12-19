@@ -47,6 +47,12 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
             <Link href="/pricing" className="hover:text-[var(--paper)]">
               Pricing &amp; FAQ
             </Link>
+            <Link href="/support" className="hover:text-[var(--paper)]">
+              Support
+            </Link>
+            <Link href="/privacy" className="hover:text-[var(--paper)]">
+              Privacy
+            </Link>
             <a href={SITE.repoUrl} className="hover:text-[var(--paper)]" target="_blank" rel="noopener noreferrer">
               GitHub
             </a>

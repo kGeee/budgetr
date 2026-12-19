@@ -8,7 +8,8 @@
  */
 
 import { revalidatePath } from "next/cache";
-import { setDemoMode, setFinnhubKey, setPlaidConfig } from "@/lib/app-config";
+import { setAlpacaKeys, setDemoMode, setFinnhubKey, setPlaidConfig } from "@/lib/app-config";
+import { verifyAlpacaKeys } from "@/lib/integrations/alpaca";
 import { verifyPlaidCredentials } from "@/lib/plaid";
 import { wipeFinancialData } from "@/lib/demo-data";
 
@@ -84,4 +85,28 @@ export async function exitDemoMode(): Promise<{ ok: boolean; error?: string }> {
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : "Couldn't clear the demo data." };
   }
+}
+
+/** Check an Alpaca key pair, then save it. An unverified pair is never stored. */
+export async function saveAlpacaKeys(input: {
+  keyId: string;
+  secret: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  const keys = { keyId: input.keyId.trim(), secret: input.secret.trim() };
+  if (!keys.keyId || !keys.secret) return { ok: false, error: "Enter both the key ID and the secret." };
+  try {
+    await verifyAlpacaKeys(keys);
+    setAlpacaKeys(keys);
+    revalidatePath("/", "layout");
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "Couldn't save your key." };
+  }
+}
+
+/** Forget the saved Alpaca key pair. */
+export async function removeAlpacaKeys(): Promise<{ ok: boolean; error?: string }> {
+  setAlpacaKeys(null);
+  revalidatePath("/", "layout");
+  return { ok: true };
 }

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  budgetr's privacy manifest.
+
+  Tracking: none. No analytics, advertising or third-party SDKs; no tracking domains.
+
+  Collected data: none. Bank data comes from the bank service the user subscribes to
+  (SimpleFIN Bridge, or Plaid with the user's own keys) straight to this device and stays
+  in the on-device ledger. What leaves the device goes only to services acting on the
+  user's request: the setup token / access key to their own bank provider; holding ticker
+  symbols to Yahoo Finance for public quotes; and, when paired with the user's Mac, an
+  end-to-end encrypted summary through the relay, which cannot read it. The optional
+  remote category lookup has no endpoint configured in this build.
+
+  Required-reason APIs: UserDefaults only (the app's own settings: mode, sync throttles,
+  onboarding progress). No file-timestamp, system-boot-time, disk-space or active-keyboard
+  APIs are called by the app's code.
+-->
+<plist version="1.0">
+<dict>
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array/>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>CA92.1</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

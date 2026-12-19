@@ -1,0 +1,809 @@
+{
+  "v": 2,
+  "asOf": 1795014000,
+  "appliedOpIds": [],
+  "outboxVersion": 3,
+  "netWorth": {
+    "cents": 6093825,
+    "spark": [
+      {
+        "d": 1790726400,
+        "cents": 5542780
+      },
+      {
+        "d": 1792022400,
+        "cents": 5740780
+      },
+      {
+        "d": 1793404800,
+        "cents": 15750864
+      },
+      {
+        "d": 1794268800,
+        "cents": 6056269
+      },
+      {
+        "d": 1794960000,
+        "cents": 6093825
+      }
+    ]
+  },
+  "accounts": [
+    {
+      "id": "acc_brokerage",
+      "name": "Brokerage",
+      "kind": "investment",
+      "cents": 5234010
+    },
+    {
+      "id": "sfin:ACT-AUTO",
+      "name": "Auto Loan",
+      "kind": "loan",
+      "cents": -980000
+    },
+    {
+      "id": "sfin:ACT-CC",
+      "name": "Sapphire Visa",
+      "kind": "credit",
+      "cents": -81240
+    },
+    {
+      "id": "sfin:ACT-CHK",
+      "name": "Everyday Checking",
+      "kind": "depository",
+      "cents": 421055
+    },
+    {
+      "id": "sfin:ACT-SAV",
+      "name": "High-Yield Savings",
+      "kind": "depository",
+      "cents": 1500000
+    }
+  ],
+  "budgets": [
+    {
+      "category": "cat_food",
+      "spentCents": 12650,
+      "limitCents": 40000,
+      "state": "ok"
+    },
+    {
+      "category": "cat_groceries",
+      "spentCents": 15603,
+      "limitCents": 60000,
+      "state": "ok"
+    },
+    {
+      "category": "cat_rent",
+      "spentCents": 210000,
+      "limitCents": 210000,
+      "state": "warn",
+      "fixed": true
+    },
+    {
+      "category": "cat_shopping",
+      "spentCents": 26899,
+      "limitCents": 15000,
+      "state": "over"
+    },
+    {
+      "category": "cat_subs",
+      "spentCents": 1549,
+      "limitCents": 3000,
+      "state": "ok"
+    }
+  ],
+  "recent": [
+    {
+      "id": "sfin:ACT-CHK:p02",
+      "ts": 1794960000,
+      "merchant": "Trader Joes #",
+      "cents": -6175,
+      "category": "uncategorized",
+      "pending": true
+    },
+    {
+      "id": "sfin:ACT-CC:p01",
+      "ts": 1794873600,
+      "merchant": "Spotify",
+      "cents": -1999,
+      "category": "cat_subs",
+      "pending": true
+    },
+    {
+      "id": "sfin:ACT-CC:n09",
+      "ts": 1794787200,
+      "merchant": "Sushi Zen",
+      "cents": -5410,
+      "category": "cat_food",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CHK:n03",
+      "ts": 1794700800,
+      "merchant": "Acme Corp Payroll",
+      "cents": 320000,
+      "category": "cat_income",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CC:n10",
+      "ts": 1794614400,
+      "merchant": "Uber Trip",
+      "cents": -3300,
+      "category": "uncategorized",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CHK:n11",
+      "ts": 1794614400,
+      "merchant": "Auto Loan Pmt",
+      "cents": -41000,
+      "category": "uncategorized",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CC:n05",
+      "ts": 1794441600,
+      "merchant": "Netflix",
+      "cents": -1549,
+      "category": "cat_subs",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CC:n08",
+      "ts": 1794355200,
+      "merchant": "Amazon",
+      "cents": 2500,
+      "category": "cat_shopping",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CC:n07",
+      "ts": 1794268800,
+      "merchant": "Amazon",
+      "cents": -26899,
+      "category": "cat_shopping",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CC:n06",
+      "ts": 1794009600,
+      "merchant": "Blue Bottle Coffee",
+      "cents": -7240,
+      "category": "cat_food",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CC:n04",
+      "ts": 1793664000,
+      "merchant": "Whole Foods",
+      "cents": -15603,
+      "category": "cat_groceries",
+      "pending": false
+    },
+    {
+      "id": "plaid_tx_hidden1",
+      "ts": 1793577600,
+      "merchant": "Old Bank Fee",
+      "cents": -1200,
+      "category": "uncategorized",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CHK:n01",
+      "ts": 1793491200,
+      "merchant": "Oak Apartments Rent",
+      "cents": -210000,
+      "category": "cat_rent",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CHK:n02",
+      "ts": 1793491200,
+      "merchant": "Acme Corp Payroll",
+      "cents": 320000,
+      "category": "cat_income",
+      "pending": false
+    },
+    {
+      "id": "plaid_tx_div1",
+      "ts": 1793318400,
+      "merchant": "Vti Dividend",
+      "cents": 4218,
+      "category": "cat_income",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CHK:o13",
+      "ts": 1793145600,
+      "merchant": "Auto Loan Pmt",
+      "cents": -41000,
+      "category": "uncategorized",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CC:o11",
+      "ts": 1793059200,
+      "merchant": "Shell Oil",
+      "cents": -3780,
+      "category": "cat_transport",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CHK:o12",
+      "ts": 1792886400,
+      "merchant": "Chase Card Autopay",
+      "cents": -65000,
+      "category": "cat_transfer",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CC:o10",
+      "ts": 1792627200,
+      "merchant": "Amazon",
+      "cents": -23000,
+      "category": "cat_shopping",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CC:o09",
+      "ts": 1792281600,
+      "merchant": "Sushi Zen",
+      "cents": -4850,
+      "category": "cat_food",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CHK:o03",
+      "ts": 1792022400,
+      "merchant": "Acme Corp Payroll",
+      "cents": 320000,
+      "category": "cat_income",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CC:o08",
+      "ts": 1791763200,
+      "merchant": "Netflix",
+      "cents": -1549,
+      "category": "cat_subs",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CC:o07",
+      "ts": 1791504000,
+      "merchant": "Trader Joe's",
+      "cents": -6420,
+      "category": "cat_groceries",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CC:o06",
+      "ts": 1791158400,
+      "merchant": "Whole Foods",
+      "cents": -14237,
+      "category": "cat_groceries",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CHK:o04",
+      "ts": 1790899200,
+      "merchant": "Transfer TO Savings",
+      "cents": -50000,
+      "category": "cat_transfer",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-SAV:o05",
+      "ts": 1790899200,
+      "merchant": "Transfer From Checking",
+      "cents": 50000,
+      "category": "cat_transfer",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CHK:o01",
+      "ts": 1790812800,
+      "merchant": "Oak Apartments Rent",
+      "cents": -210000,
+      "category": "cat_rent",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CHK:o02",
+      "ts": 1790812800,
+      "merchant": "Acme Corp Payroll",
+      "cents": 320000,
+      "category": "cat_income",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CC:s03",
+      "ts": 1789862400,
+      "merchant": "Whole Foods",
+      "cents": -8812,
+      "category": "cat_groceries",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CHK:s01",
+      "ts": 1789430400,
+      "merchant": "Acme Corp Payroll",
+      "cents": 320000,
+      "category": "cat_income",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CHK:s02",
+      "ts": 1788220800,
+      "merchant": "Oak Apartments Rent",
+      "cents": -210000,
+      "category": "cat_rent",
+      "pending": false
+    }
+  ],
+  "positions": [
+    {
+      "symbol": "VTI",
+      "cents": 3510000,
+      "name": "Vanguard Total Stock Market ETF",
+      "dayBp": 86,
+      "pnlCents": 710000,
+      "qtyLabel": "120"
+    },
+    {
+      "symbol": "AAPL",
+      "cents": 1724025,
+      "name": "Apple Inc.",
+      "dayBp": -6,
+      "qtyLabel": "75"
+    }
+  ],
+  "alerts": [
+    {
+      "id": "spike:SUSHI ZEN:2026-11",
+      "kind": "large_move",
+      "text": "3.3× your usual at SUSHI ZEN — You spent $54.10 in the last 30 days versus a typical $16.17.",
+      "ts": 1795014000
+    },
+    {
+      "id": "spike:Whole Foods:2026-11",
+      "kind": "large_move",
+      "text": "3.3× your usual at Whole Foods — You spent $156.03 in the last 30 days versus a typical $47.46.",
+      "ts": 1795014000
+    }
+  ],
+  "investments": {
+    "valueCents": 5234025,
+    "spark": [
+      {
+        "d": 1790726400,
+        "cents": 4901000
+      },
+      {
+        "d": 1792022400,
+        "cents": 5012050
+      },
+      {
+        "d": 1793404800,
+        "cents": 4987025
+      },
+      {
+        "d": 1794268800,
+        "cents": 5199000
+      },
+      {
+        "d": 1794960000,
+        "cents": 5234010
+      }
+    ],
+    "sectors": [
+      {
+        "sector": "Unclassified",
+        "cents": 5234025
+      }
+    ],
+    "strategies": []
+  },
+  "spendByDay": [
+    {
+      "d": 1788220800,
+      "cents": 210000
+    },
+    {
+      "d": 1789862400,
+      "cents": 8812
+    },
+    {
+      "d": 1790812800,
+      "cents": 210000
+    },
+    {
+      "d": 1791158400,
+      "cents": 14237
+    },
+    {
+      "d": 1791504000,
+      "cents": 6420
+    },
+    {
+      "d": 1791763200,
+      "cents": 1549
+    },
+    {
+      "d": 1792281600,
+      "cents": 4850
+    },
+    {
+      "d": 1792627200,
+      "cents": 23000
+    },
+    {
+      "d": 1793059200,
+      "cents": 3780
+    },
+    {
+      "d": 1793491200,
+      "cents": 210000
+    },
+    {
+      "d": 1793664000,
+      "cents": 15603
+    },
+    {
+      "d": 1794009600,
+      "cents": 7240
+    },
+    {
+      "d": 1794268800,
+      "cents": 26899
+    },
+    {
+      "d": 1794441600,
+      "cents": 1549
+    },
+    {
+      "d": 1794787200,
+      "cents": 5410
+    }
+  ],
+  "budgetSpendByDay": [
+    {
+      "d": 1793491200,
+      "cents": 210000
+    },
+    {
+      "d": 1793664000,
+      "cents": 15603
+    },
+    {
+      "d": 1794009600,
+      "cents": 7240
+    },
+    {
+      "d": 1794268800,
+      "cents": 26899
+    },
+    {
+      "d": 1794441600,
+      "cents": 1549
+    },
+    {
+      "d": 1794787200,
+      "cents": 5410
+    }
+  ],
+  "positionPx": [
+    {
+      "symbol": "AAPL",
+      "micros": 229870000
+    },
+    {
+      "symbol": "VTI",
+      "micros": 292500000
+    }
+  ],
+  "ledger": [
+    {
+      "id": "sfin:ACT-CHK:p02",
+      "ts": 1794960000,
+      "merchant": "Trader Joes #",
+      "cents": -6175,
+      "category": "uncategorized",
+      "pending": true
+    },
+    {
+      "id": "sfin:ACT-CC:p01",
+      "ts": 1794873600,
+      "merchant": "Spotify",
+      "cents": -1999,
+      "category": "cat_subs",
+      "pending": true
+    },
+    {
+      "id": "sfin:ACT-CC:n09",
+      "ts": 1794787200,
+      "merchant": "Sushi Zen",
+      "cents": -5410,
+      "category": "cat_food",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CHK:n03",
+      "ts": 1794700800,
+      "merchant": "Acme Corp Payroll",
+      "cents": 320000,
+      "category": "cat_income",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CC:n10",
+      "ts": 1794614400,
+      "merchant": "Uber Trip",
+      "cents": -3300,
+      "category": "uncategorized",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CHK:n11",
+      "ts": 1794614400,
+      "merchant": "Auto Loan Pmt",
+      "cents": -41000,
+      "category": "uncategorized",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CC:n05",
+      "ts": 1794441600,
+      "merchant": "Netflix",
+      "cents": -1549,
+      "category": "cat_subs",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CC:n08",
+      "ts": 1794355200,
+      "merchant": "Amazon",
+      "cents": 2500,
+      "category": "cat_shopping",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CC:n07",
+      "ts": 1794268800,
+      "merchant": "Amazon",
+      "cents": -26899,
+      "category": "cat_shopping",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CC:n06",
+      "ts": 1794009600,
+      "merchant": "Blue Bottle Coffee",
+      "cents": -7240,
+      "category": "cat_food",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CC:n04",
+      "ts": 1793664000,
+      "merchant": "Whole Foods",
+      "cents": -15603,
+      "category": "cat_groceries",
+      "pending": false
+    },
+    {
+      "id": "plaid_tx_hidden1",
+      "ts": 1793577600,
+      "merchant": "Old Bank Fee",
+      "cents": -1200,
+      "category": "uncategorized",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CHK:n01",
+      "ts": 1793491200,
+      "merchant": "Oak Apartments Rent",
+      "cents": -210000,
+      "category": "cat_rent",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CHK:n02",
+      "ts": 1793491200,
+      "merchant": "Acme Corp Payroll",
+      "cents": 320000,
+      "category": "cat_income",
+      "pending": false
+    },
+    {
+      "id": "plaid_tx_div1",
+      "ts": 1793318400,
+      "merchant": "Vti Dividend",
+      "cents": 4218,
+      "category": "cat_income",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CHK:o13",
+      "ts": 1793145600,
+      "merchant": "Auto Loan Pmt",
+      "cents": -41000,
+      "category": "uncategorized",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CC:o11",
+      "ts": 1793059200,
+      "merchant": "Shell Oil",
+      "cents": -3780,
+      "category": "cat_transport",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CHK:o12",
+      "ts": 1792886400,
+      "merchant": "Chase Card Autopay",
+      "cents": -65000,
+      "category": "cat_transfer",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CC:o10",
+      "ts": 1792627200,
+      "merchant": "Amazon",
+      "cents": -23000,
+      "category": "cat_shopping",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CC:o09",
+      "ts": 1792281600,
+      "merchant": "Sushi Zen",
+      "cents": -4850,
+      "category": "cat_food",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CHK:o03",
+      "ts": 1792022400,
+      "merchant": "Acme Corp Payroll",
+      "cents": 320000,
+      "category": "cat_income",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CC:o08",
+      "ts": 1791763200,
+      "merchant": "Netflix",
+      "cents": -1549,
+      "category": "cat_subs",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CC:o07",
+      "ts": 1791504000,
+      "merchant": "Trader Joe's",
+      "cents": -6420,
+      "category": "cat_groceries",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CC:o06",
+      "ts": 1791158400,
+      "merchant": "Whole Foods",
+      "cents": -14237,
+      "category": "cat_groceries",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CHK:o04",
+      "ts": 1790899200,
+      "merchant": "Transfer TO Savings",
+      "cents": -50000,
+      "category": "cat_transfer",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-SAV:o05",
+      "ts": 1790899200,
+      "merchant": "Transfer From Checking",
+      "cents": 50000,
+      "category": "cat_transfer",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CHK:o01",
+      "ts": 1790812800,
+      "merchant": "Oak Apartments Rent",
+      "cents": -210000,
+      "category": "cat_rent",
+      "pending": false
+    },
+    {
+      "id": "sfin:ACT-CHK:o02",
+      "ts": 1790812800,
+      "merchant": "Acme Corp Payroll",
+      "cents": 320000,
+      "category": "cat_income",
+      "pending": false
+    }
+  ],
+  "flexibleSpendByDay": [
+    {
+      "d": 1793664000,
+      "cents": 15603
+    },
+    {
+      "d": 1794009600,
+      "cents": 7240
+    },
+    {
+      "d": 1794268800,
+      "cents": 26899
+    },
+    {
+      "d": 1794441600,
+      "cents": 1549
+    },
+    {
+      "d": 1794787200,
+      "cents": 5410
+    }
+  ],
+  "people": [],
+  "shared": [],
+  "settleSuggestions": [],
+  "scans": [],
+  "categories": [
+    {
+      "id": "cat_income",
+      "name": "Income",
+      "icon": "💰",
+      "group": "income"
+    },
+    {
+      "id": "cat_food",
+      "name": "Food & Drink",
+      "icon": "🍔",
+      "group": "spending"
+    },
+    {
+      "id": "cat_groceries",
+      "name": "Groceries",
+      "icon": "🛒",
+      "group": "spending"
+    },
+    {
+      "id": "cat_rent",
+      "name": "Rent",
+      "icon": "🏠",
+      "group": "spending"
+    },
+    {
+      "id": "cat_shopping",
+      "name": "Shopping",
+      "icon": "🛍️",
+      "group": "spending"
+    },
+    {
+      "id": "cat_transport",
+      "name": "Transportation",
+      "icon": "🚗",
+      "group": "spending"
+    },
+    {
+      "id": "cat_subs",
+      "name": "Subscriptions",
+      "icon": "📺",
+      "group": "spending"
+    },
+    {
+      "id": "cat_transfer",
+      "name": "Transfers",
+      "icon": "🔁",
+      "group": "transfer"
+    }
+  ]
+}

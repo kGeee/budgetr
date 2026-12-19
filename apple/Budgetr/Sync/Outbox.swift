@@ -1,7 +1,7 @@
 import Foundation
 import Security
 
-// The phone's write path — `mobile/src/sync/client.ts`'s outbox, natively.
+// The phone's write path — `archive/expo-companion/src/sync/client.ts`'s outbox, natively.
 //
 // An edit made here becomes an op: queued on disk, sealed into the same
 // XSalsa20-Poly1305 envelope the summary arrives in, and POSTed to the relay,

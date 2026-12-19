@@ -1,7 +1,7 @@
+import { ChainIssueNote } from "@/components/options/chain-issue-note";
 import { DeskNote } from "@/components/options/desk-ui";
 import { LeapsView } from "@/components/options/leaps-view";
-import { getCboeOptionChain } from "@/lib/cboe";
-import { getOptionChain } from "@/lib/yahoo";
+import { loadOptionChain } from "@/lib/option-chain";
 import { getQuotes, getBasicFinancials } from "@/lib/finnhub";
 import { daysToExpiry } from "@/lib/options";
 import { analyzeChainForLeaps, LEAPS_MIN_DTE } from "@/lib/quant/leaps";
@@ -19,7 +19,7 @@ const DEFAULT_MARGIN_RATE = 0.09;
 export async function LeapsMode({ ticker, margin }: { ticker: string; margin?: string }) {
   // Whole chain (no expiry filter) — LEAPS live at the far end of it, so a
   // filtered fetch would be the one thing guaranteed to miss them.
-  const chain = (await getCboeOptionChain(ticker, [])) ?? (await getOptionChain(ticker, []));
+  const { chain, issue } = await loadOptionChain(ticker);
 
   const [snapshot, financials] = await Promise.all([
     getQuotes([ticker]),
@@ -39,8 +39,10 @@ export async function LeapsMode({ ticker, margin }: { ticker: string; margin?: s
     return Number.isFinite(parsed) && parsed > 0 && parsed < 1 ? parsed : DEFAULT_MARGIN_RATE;
   })();
 
+  if (!chain) return <ChainIssueNote issue={issue} ticker={ticker} />;
+
   const candidates =
-    chain && spot != null
+    spot != null
       ? analyzeChainForLeaps(chain.contracts, {
           spot,
           dteFor: (expiry) => daysToExpiry(expiry),

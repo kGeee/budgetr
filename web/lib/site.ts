@@ -11,6 +11,7 @@
  *                               Release asset).
  *   NEXT_PUBLIC_PRICE         — display price, e.g. "$29".
  *   NEXT_PUBLIC_SITE_URL      — canonical origin, for OpenGraph/metadataBase.
+ *   NEXT_PUBLIC_SUPPORT_EMAIL — contact address on /support and /privacy.
  */
 
 const repo = "https://github.com/kGeee/budgetr";
@@ -46,6 +47,10 @@ export const SITE = {
   directDmgUrl: `${repo}/releases/latest/download/budgetr-mac.dmg`,
   price: process.env.NEXT_PUBLIC_PRICE ?? "$29",
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL ?? "https://budgetr.dev",
+  // Shown on /support and /privacy, which the App Store listing links to. The
+  // mailbox has to exist: Apple checks that the support page offers a way to
+  // reach someone.
+  supportEmail: process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "support@budgetr.dev",
 };
 
 /** True when a paid checkout is configured (vs. the free-download fallback). */

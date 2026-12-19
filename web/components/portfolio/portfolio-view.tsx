@@ -1081,7 +1081,7 @@ function PortfolioInner({
  * and a door to the desk that owns the subject.
  *
  * This replaces an entire options desk rendered inline — expiration calendar,
- * per-structure payoff cards, a live Greeks table, and the full CBOE chain for
+ * per-structure payoff cards, a live Greeks table, and the full chain for
  * every underlying held. Hundreds of rows and three multi-megabyte chain fetches
  * (MU's is 7.3 MB, over Next's data-cache ceiling, so it was re-fetched on every
  * single render) sat below the fold on a page most visits never scroll to the

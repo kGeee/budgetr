@@ -131,7 +131,7 @@ struct BScreen<Trailing: View, Content: View>: View {
         .modifier(ScrollOffsetFeed(tracking: $tracking))
         .background(AuroraBackground(drift: reduceMotion ? 0 : -tracking.offset * 0.15))
         .navigationTitle(title)
-        .compactHeader(title: title, visible: tracking.collapsed)
+        .compactHeader(title: title, visible: tracking.collapsed) { trailing }
     }
 
     /// Large-title rubber-banding: up to 6% bigger on a 100pt pull.
@@ -147,27 +147,45 @@ extension BScreen where Trailing == EmptyView {
     }
 }
 
-/// The compact header: an inline title and a material bar that fade in once the
-/// page title has gone under them. The Mac's window title bar already does
-/// this job, so it's iOS only.
-struct CompactHeader: ViewModifier {
+/// The compact header: once the page title has gone under the bar, the bar
+/// takes over as the same header at a smaller size — the Fraunces title on the
+/// leading edge, the page's own trailing actions still in reach, on the page's
+/// ink rather than a grey system material. The Mac's window title bar already
+/// does this job, so it's iOS only.
+struct CompactHeader<Trailing: View>: ViewModifier {
     let title: String
     let visible: Bool
+    @ViewBuilder let trailing: Trailing
 
     func body(content: Content) -> some View {
         #if os(iOS)
         content
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .principal) {
+                BareToolbarItem(placement: .topBarLeading) {
                     Text(title)
-                        .font(F.semibold(15))
+                        .font(F.display(20))
+                        .tracking(-0.2)
                         .foregroundStyle(T.paper)
+                        .lineLimit(1)
+                        .fixedSize()
                         .opacity(visible ? 1 : 0)
                         .animation(.easeOut(duration: 0.18), value: visible)
+                        .accessibilityHidden(!visible)
+                }
+                // An empty principal keeps the system from centring the
+                // navigation title beside ours.
+                ToolbarItem(placement: .principal) { Color.clear.frame(width: 0, height: 0) }
+                BareToolbarItem(placement: .topBarTrailing) {
+                    trailing
+                        .scaleEffect(0.74, anchor: .trailing)
+                        .opacity(visible ? 1 : 0)
+                        .allowsHitTesting(visible)
+                        .animation(.easeOut(duration: 0.18), value: visible)
+                        .accessibilityHidden(!visible)
                 }
             }
-            .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
+            .toolbarBackground(T.ink.opacity(0.94), for: .navigationBar)
             .toolbarBackground(visible ? .visible : .hidden, for: .navigationBar)
         #else
         content
@@ -175,16 +193,51 @@ struct CompactHeader: ViewModifier {
     }
 }
 
+#if os(iOS)
+/// A toolbar item without the capsule the system draws behind bar items from
+/// iOS 26 on — the header's title and actions sit on the bar itself, as they
+/// sit on the page.
+private struct BareToolbarItem<Label: View>: ToolbarContent {
+    let placement: ToolbarItemPlacement
+    @ViewBuilder let label: Label
+
+    var body: some ToolbarContent {
+        // `sharedBackgroundVisibility` only exists in the iOS 26 SDK. `#available`
+        // is a run-time check, so an older Xcode (CI's macos-15 image) still has
+        // to compile the call and can't; the compiler check keeps it out of sight.
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            ToolbarItem(placement: placement) { label }
+                .sharedBackgroundVisibility(.hidden)
+        } else {
+            ToolbarItem(placement: placement) { label }
+        }
+        #else
+        ToolbarItem(placement: placement) { label }
+        #endif
+    }
+}
+#endif
+
 extension View {
+    func compactHeader<Trailing: View>(
+        title: String, visible: Bool, @ViewBuilder trailing: () -> Trailing
+    ) -> some View {
+        modifier(CompactHeader(title: title, visible: visible, trailing: trailing))
+    }
+
     func compactHeader(title: String, visible: Bool) -> some View {
-        modifier(CompactHeader(title: title, visible: visible))
+        compactHeader(title: title, visible: visible) { EmptyView() }
     }
 }
 
-/// The dark sheet chrome every modal shares: panel background, a generous
+/// The sheet chrome every modal shares: panel background, a generous
 /// continuous corner, a visible grabber, and a thud as it lands.
 struct BSheet: ViewModifier {
     var detents: Set<PresentationDetent> = [.medium, .large]
+    // A sheet is its own presentation, so it takes the appearance choice itself
+    // rather than trusting it to arrive from the screen underneath.
+    @AppStorage(Appearance.key) private var appearance: Appearance = .system
 
     func body(content: Content) -> some View {
         content
@@ -192,7 +245,7 @@ struct BSheet: ViewModifier {
             .presentationDragIndicator(.visible)
             .presentationCornerRadius(28)
             .presentationBackground(T.panel)
-            .preferredColorScheme(.dark)
+            .preferredColorScheme(appearance.scheme)
             .onAppear { Haptics.thud() }
     }
 }

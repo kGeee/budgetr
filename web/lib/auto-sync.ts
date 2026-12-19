@@ -11,7 +11,7 @@
 // call on pay-as-you-go plans; a recurring charge is the user's decision, made
 // once in Settings, never one an update makes for them.
 
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { appSettings, items } from "@/db/schema";
 
@@ -102,10 +102,18 @@ export async function runAutoSyncIfDue(now = Date.now()): Promise<AutoSyncResult
   // anything to sync — each would be a failed call recorded as an error.
   const { isDemoMode } = await import("@/lib/app-config");
   if (isDemoMode()) return { ran: false, skipped: "demo" };
-  const { hasPlaidCredentials } = await import("@/lib/plaid");
-  if (!hasPlaidCredentials()) return { ran: false, skipped: "no-keys" };
-  const linked = db.select({ id: items.id }).from(items).where(eq(items.source, "plaid")).all();
+  // Plaid links need the user's keys; SimpleFIN connections carry their own
+  // access, so they sync even with no Plaid keys at all.
+  const linked = db
+    .select({ source: items.source })
+    .from(items)
+    .where(inArray(items.source, ["plaid", "simplefin"]))
+    .all();
   if (linked.length === 0) return { ran: false, skipped: "no-accounts" };
+  const { hasPlaidCredentials } = await import("@/lib/plaid");
+  if (!hasPlaidCredentials() && linked.every((l) => l.source === "plaid")) {
+    return { ran: false, skipped: "no-keys" };
+  }
 
   running = true;
   // Stamp the attempt first: if the sync throws or the process dies mid-way,
