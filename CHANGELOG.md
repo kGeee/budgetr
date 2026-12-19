@@ -7,28 +7,7 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
-### Added
-
-- **Home Screen and Lock Screen widgets in the native iPhone app.** The seven
-  widgets from the archived Expo companion (net worth, budget pace, top
-  categories, category mix, this week, the month at a glance, budget left) now
-  ship as a widget extension of the native app, fed from the same summary the
-  screens draw. The pace widget plots the whole month against the whole budget,
-  like the Budgets tab, and shows days left. A device or TestFlight build needs
-  the App Group registered first: see `docs/ios-widgets-signing-guide.html`.
-
-### Changed
-
-- **Bills like rent no longer distort the spending pace.** A budget whose spend
-  keeps landing in one charge is now treated as a fixed cost automatically: it
-  is read as paid or not, and left out of the even-pace line on Budgets, Home
-  and the phone. Before, this needed a switch in the budget editor, so the
-  month looked under pace until rent went out and over it afterwards. The
-  switch is still there and now reads "on · detected"; turning it off sticks.
-- The Expo companion app moved to `archive/expo-companion/`. The native app in
-  `apple/` is the only phone app from here on.
-
-## [0.18.0] — 2026-12-11
+## [0.18.0] — 2026-12-18
 
 More ways to get your money in, a way to ask about it, and dealer gamma for
 the Options desk.
@@ -37,7 +16,9 @@ the Options desk.
 exactly as before. The AI assistant is off until you turn it on and add your
 own Anthropic API key. Gamma lives in the Options desk, which needs
 Settings → Trading desk switched on, and the phone shows it only with an iOS
-build that includes this release.
+build that includes this release. **The Options desk now needs a free Alpaca
+key**, added in Settings → Connections & API keys: Cboe's public feed, which it
+used before, stopped accepting budgetr's requests.
 
 ### Added
 
@@ -73,7 +54,7 @@ build that includes this release.
   the call wall, put wall and flip level over the session's candles, net
   gamma through the day, and a per-strike ladder with its 15-minute and
   one-hour change, for the nearest expiry, this week or all expiries. It reads
-  Cboe's delayed chain, records a snapshot every five minutes while the
+  the chain from Alpaca, records a snapshot every five minutes while the
   session is open, and falls back to the last one when the feed doesn't
   answer. Snapshots are kept for ten sessions.
 - **0DTE gamma on the phone.** The Mac sends the nearest-expiry gamma for the
@@ -82,9 +63,32 @@ build that includes this release.
   strike and puts to the right, each bar with its figure, the walls outlined
   and spot drawn through it, above the net line for the session. Figures are
   computed on the Mac from market-wide data; the legs you hold are not sent.
+- **Home Screen and Lock Screen widgets in the native iPhone app.** The seven
+  widgets from the archived Expo companion (net worth, budget pace, top
+  categories, category mix, this week, the month at a glance, budget left) now
+  ship as a widget extension of the native app, fed from the same summary the
+  screens draw. The pace widget plots the whole month against the whole budget,
+  like the Budgets tab, and shows days left. A device or TestFlight build needs
+  the App Group registered first: see `docs/ios-widgets-signing-guide.html`.
+- **Light mode in the native iPhone app and its widgets.** It follows the
+  system appearance, with an override in the app's settings.
+- **Privacy and support pages** on budgetr.dev.
 
 ### Changed
 
+- **Option chains come from Alpaca, on your own free key.** It replaces Cboe's
+  public feed for every Options page. The key is checked before it is saved,
+  its secret is encrypted on your device, and a paper-account key is enough.
+  When a chain can't be loaded, the page now says why. Alpaca's free quotes are
+  indicative, so they can differ slightly from the market.
+- **Bills like rent no longer distort the spending pace.** A budget whose spend
+  keeps landing in one charge is now treated as a fixed cost automatically: it
+  is read as paid or not, and left out of the even-pace line on Budgets, Home
+  and the phone. Before, this needed a switch in the budget editor, so the
+  month looked under pace until rent went out and over it afterwards. The
+  switch is still there and now reads "on · detected"; turning it off sticks.
+- The Expo companion app moved to `archive/expo-companion/`. The native app in
+  `apple/` is the only phone app from here on.
 - **Onboarding asks how to reach your banks.** After Welcome, a Choose step
   offers SimpleFIN or Plaid, and the welcome step links to Import for anyone
   who would rather start from a file.
@@ -92,8 +96,11 @@ build that includes this release.
 ### Known limits
 
 - **Not yet run against the live services.** SimpleFIN, the YNAB token import,
-  the AI assistant and the Gamma desk's Cboe feed were each tested against
+  the AI assistant and the Alpaca option chains were each tested against
   recorded or synthetic data, not a real account, key or chain.
+- **Index options may be missing.** Whether Alpaca's free plan lists index
+  options such as SPX is unconfirmed. The Gamma desk says so when a symbol has
+  no chain; SPY is the closest substitute.
 - **AI assistant and privacy mode.** Privacy mode masks figures in the
   assistant's charts but not numbers written in its replies.
 - **The demo banner's setup dialog is still Plaid-only.** SimpleFIN is
