@@ -7,6 +7,17 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.18.1] — 2026-12-18
+
+The first published build of 0.18. v0.18.0 was tagged, but its desktop build
+failed while signing, so it was never available to download. The app is the
+same; everything new is listed under 0.18.0 below.
+
+### Fixed
+
+- **The release build no longer runs out of open files while signing**, and it
+  retries when Google Fonts returns something the build can't read.
+
 ## [0.18.0] — 2026-12-18
 
 More ways to get your money in, a way to ask about it, and dealer gamma for
