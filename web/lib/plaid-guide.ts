@@ -11,7 +11,10 @@
  */
 
 export const PLAID_DASHBOARD = "https://dashboard.plaid.com";
-export const PLAID_SIGNUP_URL = `${PLAID_DASHBOARD}/signup`;
+/** Plaid's sign-up first asks "How will you use Plaid?". "App user" sounds right
+ * for someone using budgetr but dead-ends at a help page with no account form, so
+ * link straight to the "Personal use" form. */
+export const PLAID_SIGNUP_URL = `${PLAID_DASHBOARD}/signup?persona=enthusiast`;
 export const PLAID_SIGNIN_URL = `${PLAID_DASHBOARD}/signin`;
 export const PLAID_KEYS_URL = `${PLAID_DASHBOARD}/developers/keys`;
 

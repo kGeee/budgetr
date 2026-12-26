@@ -2,9 +2,9 @@
  * The comprehensive FAKE demo dataset ("Jordan Lee", net worth ~$300k) and the
  * machinery to load/clear it in-app.
  *
- * Why this lives in lib/ (not just scripts/): a brand-new install seeds this data
- * automatically so the very first thing a user sees is a fully populated,
- * explorable dashboard — not an empty shell or a keys form. When they're ready to
+ * Why this lives in lib/ (not just scripts/): the web demo seeds it at start, and
+ * first-run setup offers it to anyone who wants to look around before connecting
+ * a bank. When they're ready to
  * connect real accounts, `wipeFinancialData()` clears it (single-user local app,
  * so a clean reset is safe) and `setDemoMode(false)` flips the flag.
  *
@@ -48,9 +48,9 @@ import {
   vendorGroups,
 } from "@/db/schema";
 import { REIMBURSABLE_CATEGORY_ID, seedCategories } from "@/lib/seed-categories-data";
-import { isFirstRunDone, markFirstRunDone, setDemoMode } from "@/lib/app-config";
+import { isFirstRunDone, setDemoMode } from "@/lib/app-config";
+import { finishOnboarding, hasFinancialData } from "@/lib/onboarding-state";
 import { OVERVIEW_DASHBOARD_ID } from "@/lib/queries";
-import { hasPlaidCredentials } from "@/lib/plaid";
 
 /**
  * Wipe every financial table (children → parents), leaving categories, app
@@ -609,54 +609,40 @@ export function seedDemoData(): { transactions: number; budgets: number } {
 }
 
 /**
- * First-run bootstrap: exactly once per install, on a truly fresh DB — no Plaid
- * keys entered and no accounts linked — seed the demo dataset and flip the demo
- * flag so the user lands on a populated dashboard instead of an empty shell or a
- * keys form.
- *
- * Gated on a persistent one-way marker (isFirstRunDone), so it never re-seeds:
- * once the user exits demo mode, the app stays a clean slate even if they abandon
- * setup before linking a bank. Cheap to call on every request — the guard
- * short-circuits with a single indexed read.
+ * Seed the read-only web demo (DEMO_DB), once per server process. A no-op on a
+ * real install: there, first-run setup comes first and sample data is one of the
+ * choices in it (see startSampleData).
  *
  * Returns true if it seeded this call (the caller should re-read data).
  */
 export function ensureFirstRunDemo(): boolean {
-  // Fast path: already handled (the common case on every request after the first).
+  if (!process.env.DEMO_DB) return false;
+  return seedOnce();
+}
+
+/** Load the sample ledger because the user asked for it in first-run setup.
+ * Refuses (returns false) once setup is finished or any data exists: the seed
+ * wipes the tables it fills. */
+export function startSampleData(): boolean {
+  return seedOnce();
+}
+
+function seedOnce(): boolean {
   if (isFirstRunDone()) return false;
 
   // Serialize the whole check-and-seed in one IMMEDIATE transaction. Next renders
   // the layout and page for a request in parallel — in production each in its own
-  // worker with its own SQLite connection — and both call this. Without an
+  // worker with its own SQLite connection — and both may call this. Without an
   // exclusive lock their seed passes interleave and corrupt the data (duplicate
   // rows) or lose the demo flag. BEGIN IMMEDIATE grabs the write lock up front, so
   // the second caller blocks, then re-checks and finds the work already done.
-  // The read-only web demo (in-memory DB) must ALWAYS show the demo dataset, even
-  // if stray Plaid env vars are present on the host — so it skips the "already
-  // configured" bail below.
-  const webDemo = Boolean(process.env.DEMO_DB);
-
   return db.transaction(
     () => {
       if (isFirstRunDone()) return false;
-
-      // Already have data (real accounts, or demo already seeded this instance).
-      const hasItems = db.get<{ n: number }>(sql`SELECT COUNT(*) AS n FROM items`)?.n ?? 0;
-      if (hasItems > 0) {
-        markFirstRunDone();
-        return false;
-      }
-
-      // Real install with keys entered but nothing linked yet → let the user
-      // onboard for real; don't inject demo data. (The web demo always seeds.)
-      if (!webDemo && hasPlaidCredentials()) {
-        markFirstRunDone();
-        return false;
-      }
-
+      if (hasFinancialData()) return false;
       seedDemoData();
       setDemoMode(true);
-      markFirstRunDone();
+      finishOnboarding();
       return true;
     },
     { behavior: "immediate" },

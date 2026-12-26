@@ -29,6 +29,7 @@ import { Stepper, Step, Walk, A } from "@/components/onboarding/onboarding-steps
 import { exitDemoMode } from "@/lib/actions-onboarding";
 import { GuidedSetupCallout, PlaidGuidedSetup } from "@/components/onboarding/plaid-guided-setup";
 import { usePlaidGuideBridge } from "@/lib/desktop-bridge";
+import { PLAID_KEYS_URL, PLAID_SIGNUP_URL } from "@/lib/plaid-guide";
 
 export type PlaidSetupInitial = {
   hasPlaidKeys: boolean;
@@ -179,8 +180,10 @@ export function PlaidSetupModal({
                   )}
                   <ol className="space-y-4">
                     <Walk n={1}>
-                      Go to <A href="https://dashboard.plaid.com/signup">dashboard.plaid.com/signup</A>{" "}
-                      and create a free developer account (email + password).
+                      Go to <A href={PLAID_SIGNUP_URL}>dashboard.plaid.com/signup</A>{" "}
+                      and create a free developer account (email + password). If
+                      Plaid asks how you&apos;ll use it, pick <b>Personal use</b>, not &ldquo;App
+                      user&rdquo;.
                     </Walk>
                     <Walk n={2}>
                       Verify your email and sign in. You don&apos;t need to request production access
@@ -202,7 +205,7 @@ export function PlaidSetupModal({
                 <>
                   <ol className="space-y-4">
                     <Walk n={1}>
-                      Open <A href="https://dashboard.plaid.com/developers/keys">Developers → Keys</A>{" "}
+                      Open <A href={PLAID_KEYS_URL}>Developers → Keys</A>{" "}
                       in the Plaid dashboard.
                     </Walk>
                     <Walk n={2}>

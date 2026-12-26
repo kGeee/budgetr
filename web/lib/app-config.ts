@@ -31,6 +31,7 @@ const K_ALPACA_SECRET = "alpacaSecret";
 const K_DEMO_MODE = "demoMode";
 const K_FIRST_RUN_DONE = "firstRunDone";
 const K_FIRST_RUN_AT = "firstRunAt";
+const K_ONBOARDING = "onboardingProgress";
 const K_LICENSE_KEY = "licenseKey";
 
 function readSetting(key: string): string | null {
@@ -181,9 +182,8 @@ export function setAlpacaKeys(keys: { keyId: string; secret: string } | null): v
 // ── Demo mode ────────────────────────────────────────────────────────────────
 
 /**
- * True while the app is showing the bundled demo dataset (seeded on a brand-new
- * install so the first thing a user sees is a fully populated dashboard). Cleared
- * when the user connects real accounts. See lib/demo-data.ts.
+ * True while the app is showing the bundled demo dataset (chosen in first-run
+ * setup). Cleared when the user connects real accounts. See lib/demo-data.ts.
  */
 export function isDemoMode(): boolean {
   return readSetting(K_DEMO_MODE) === "1";
@@ -195,19 +195,27 @@ export function setDemoMode(on: boolean): void {
 }
 
 /**
- * Whether first-run handling has already happened (demo seeded, or skipped
- * because real credentials/accounts were already present). A persistent, one-way
- * marker so the demo dataset is only ever auto-seeded ONCE — exiting demo mode
- * and abandoning setup leaves a clean slate rather than re-seeding demo.
+ * Whether first-run setup is behind this install: finished, or never needed
+ * because it already had data. A persistent, one-way marker, so setup shows once
+ * and exiting demo mode later leaves a clean slate. See lib/onboarding-state.ts.
  */
 export function isFirstRunDone(): boolean {
   return readSetting(K_FIRST_RUN_DONE) === "1";
 }
 
-/** Mark first-run handling complete (see isFirstRunDone). Call inside the
- * ensureFirstRunDemo transaction so it commits atomically with the seed. */
+/** Mark first-run setup complete (see isFirstRunDone). */
 export function markFirstRunDone(): void {
   writeSetting(K_FIRST_RUN_DONE, "1");
+}
+
+/** The saved first-run setup position (JSON; parsed in lib/onboarding.ts), or
+ * null when setup hasn't begun or is finished. */
+export function readOnboardingProgress(): string | null {
+  return readSetting(K_ONBOARDING);
+}
+
+export function writeOnboardingProgress(value: string | null): void {
+  writeSetting(K_ONBOARDING, value);
 }
 
 // ── Trial / licensing ─────────────────────────────────────────────────────────

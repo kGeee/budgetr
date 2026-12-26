@@ -1,25 +1,21 @@
 "use client";
 
 /**
- * First-run onboarding wizard. Walks a new user from zero to a connected,
- * synced ledger. Two paths after the welcome:
+ * First-run setup: the first and only thing a new install shows until it's
+ * finished (app/(app)/layout.tsx sends every page here). It covers the basics,
+ * where the numbers come from, the sync schedule, first budgets and the phone.
  *
- *   SimpleFIN (easiest): choose → paste a setup token → done.
- *   Plaid (own keys):    choose → get Plaid keys → enter keys → connect → done.
- *
- * The heavy lifting lives elsewhere — key persistence/verification in
- * lib/actions-onboarding.ts (via the shared <ApiKeysForm>), and the bank link in
- * the existing <PlaidLink>. This component is the guided shell + step state. It's
- * rendered by app/onboarding/page.tsx, which passes the current server-side state
- * (keys present? bank connected?) so the wizard can resume at the right step.
+ * Which screens appear, and in what order, is data in lib/onboarding.ts. This
+ * component renders the current one and saves the position as it moves, so
+ * quitting the app half-way reopens on the same screen.
  */
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { ArrowRight, CheckCircle2, Loader2, ShieldCheck } from "lucide-react";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { ApiKeysForm } from "@/components/api-keys-form";
+import { BrandMark } from "@/components/brand-mark";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { PlaidLink } from "@/components/onboarding/plaid-link";
 import {
   SIMPLEFIN_CREATE_URL,
@@ -27,204 +23,245 @@ import {
   SimplefinConnect,
 } from "@/components/onboarding/simplefin-connect";
 import { Stepper, Step, Walk, A } from "@/components/onboarding/onboarding-steps";
+import {
+  BudgetStep,
+  PhoneStep,
+  PreferencesStep,
+  SyncStep,
+  type StarterBudget,
+} from "@/components/onboarding/setup-steps";
 import { GuidedSetupCallout, PlaidGuidedSetup } from "@/components/onboarding/plaid-guided-setup";
+import { completeOnboarding, saveOnboardingProgress } from "@/lib/actions-onboarding";
 import { usePlaidGuideBridge } from "@/lib/desktop-bridge";
+import {
+  ONBOARDING_STAGES,
+  nextStep,
+  previousStep,
+  stageOf,
+  type OnboardingProgress,
+  type OnboardingSource,
+} from "@/lib/onboarding";
+import { PLAID_KEYS_URL, PLAID_SIGNUP_URL } from "@/lib/plaid-guide";
+import type { Theme } from "@/lib/theme";
 
-type Initial = {
-  hasPlaidKeys: boolean;
-  env: string;
-  hasFinnhub: boolean;
-  clientIdHint: string | null;
+type Props = {
+  start: OnboardingProgress;
   connected: boolean;
+  keys: { hasPlaidKeys: boolean; env: string; hasFinnhub: boolean; clientIdHint: string | null };
+  theme: Theme;
+  currency: string;
+  autoSyncHours: number;
+  autoSyncOptions: { hours: number; label: string }[];
+  budgets: StarterBudget[];
+  phone: React.ComponentProps<typeof PhoneStep>["status"];
 };
 
-// Step ids, so the two paths can share the same screens without index math.
-type StepId = "welcome" | "choose" | "simplefin" | "keys" | "enter" | "connect" | "done";
-
-const PATHS = {
-  simplefin: [
-    ["welcome", "Welcome"],
-    ["choose", "Choose"],
-    ["simplefin", "Connect"],
-    ["done", "Done"],
-  ],
-  plaid: [
-    ["welcome", "Welcome"],
-    ["choose", "Choose"],
-    ["keys", "Get keys"],
-    ["enter", "Enter keys"],
-    ["connect", "Connect"],
-    ["done", "Done"],
-  ],
-} as const satisfies Record<string, readonly (readonly [StepId, string])[]>;
-
-export function OnboardingWizard({ initial }: { initial: Initial }) {
-  const router = useRouter();
-  // Resume where it makes sense: connected → done; Plaid keys set → connect
-  // (they chose Plaid before); else start. SimpleFIN is the default path.
-  const [path, setPath] = useState<keyof typeof PATHS>(
-    initial.hasPlaidKeys && !initial.connected ? "plaid" : "simplefin",
-  );
-  const [current, setStep] = useState<StepId>(
-    initial.connected ? "done" : initial.hasPlaidKeys ? "connect" : "welcome",
-  );
-  const [syncing, startSync] = useTransition();
+export function OnboardingWizard(props: Props) {
+  const { keys } = props;
+  const [progress, setProgress] = useState(props.start);
+  const [linked, setLinked] = useState(props.connected);
+  const [finishing, startFinish] = useTransition();
+  const [error, setError] = useState<string | null>(null);
   // Desktop app only: Plaid's dashboard in a pane inside budgetr, with a checklist.
+  // It stands in for the "keys" screen, which is what closing it falls back to.
+  // Without the bridge (a normal browser) `guided` has no effect.
   const guideBridge = usePlaidGuideBridge();
-  const [guided, setGuided] = useState(false);
-  const steps: readonly (readonly [StepId, string])[] = PATHS[path];
-  const labels = steps.map(([, label]) => label);
-  const index = Math.max(0, steps.findIndex(([id]) => id === current));
+  const [guided, setGuided] = useState(props.start.step === "keys");
+
+  const { step, source } = progress;
+  const connected = linked || props.connected;
+
+  const go = (to: OnboardingProgress) => {
+    setProgress(to);
+    window.scrollTo(0, 0);
+    // Only the resume point; losing one write costs nothing, so don't wait on it.
+    void saveOnboardingProgress(to).catch(() => {});
+  };
+  const next = () => go({ source, step: nextStep(progress) });
+  const previous = previousStep(progress, connected);
+  const back = previous ? () => go({ source, step: previous }) : undefined;
+  /** Picking a source on the "choose" screen starts that source's own screens. */
+  const choose = (s: OnboardingSource) => {
+    // Keys already saved (or set in the environment): straight to the bank.
+    const step =
+      s === "plaid" && keys.hasPlaidKeys ? "connect" : nextStep({ step: "choose", source: s });
+    setGuided(step === "keys");
+    go({ source: s, step });
+  };
 
   const finish = () =>
-    startSync(async () => {
-      try {
-        await fetch("/api/plaid/sync", { method: "POST" });
-      } catch {
+    startFinish(async () => {
+      setError(null);
+      // SimpleFIN pulls as it connects; Plaid's first pull happens here.
+      if (source === "plaid" && connected) {
         // Non-fatal — the dashboard's Sync button can retry.
+        await fetch("/api/plaid/sync", { method: "POST" }).catch(() => {});
       }
-      router.push("/overview");
+      // Redirects on success, so anything that comes back is a failure.
+      const r = await completeOnboarding(source);
+      if (r?.error) setError(r.error);
     });
-
-  const keys = {
-    hasPlaidKeys: initial.hasPlaidKeys,
-    env: initial.env,
-    hasFinnhub: initial.hasFinnhub,
-    clientIdHint: initial.clientIdHint,
-  };
 
   if (guided && guideBridge) {
     return (
-      <PlaidGuidedSetup
-        bridge={guideBridge}
-        keys={keys}
-        onClose={() => setGuided(false)}
-        onSaved={() => {
-          setGuided(false);
-          setPath("plaid");
-          setStep("connect");
-        }}
-      />
+      <main className="mx-auto min-h-dvh w-full max-w-2xl px-5 pt-10 pb-8 sm:px-8">
+        <PlaidGuidedSetup
+          bridge={guideBridge}
+          keys={keys}
+          onClose={() => setGuided(false)}
+          onSaved={() => {
+            setGuided(false);
+            go({ source: "plaid", step: "connect" });
+          }}
+        />
+      </main>
     );
   }
 
-  return (
-    <div className="mx-auto max-w-xl space-y-6">
-      <Stepper steps={labels} step={index} />
+  const skipBank = (
+    <button
+      type="button"
+      onClick={() => choose("none")}
+      className="mt-5 block text-sm text-[var(--muted)] hover:text-[var(--paper)]"
+    >
+      Skip for now. I&apos;ll connect from Settings.
+    </button>
+  );
 
-      <Card className="rise">
-        {current === "welcome" && (
+  return (
+    <div>
+      <div className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col px-5 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-8">
+        {/* A <header> at this depth is the desktop window's drag handle
+            (desktop/electron/main.js); the top padding clears the traffic lights. */}
+        <header className="space-y-6 pt-12 pb-7">
+          <div className="flex items-center gap-2.5">
+            <BrandMark size={28} />
+            <span className="font-display text-xl tracking-tight">budgetr</span>
+            <span className="ml-auto text-[13px] text-[var(--muted)]">
+              Step {stageOf(step) + 1} of {ONBOARDING_STAGES.length}
+            </span>
+          </div>
+          <Stepper steps={ONBOARDING_STAGES} step={stageOf(step)} compact />
+        </header>
+
+        <main>
+          <Card key={step} className="rise sm:p-8">
+        {step === "welcome" && (
           <Step
             title="Welcome to budgetr"
+            nextLabel="Get started"
+            next={next}
             body={
               <>
                 <p>
-                  budgetr tracks your net worth, spending, and income — all read-only and stored on
-                  this machine. Nothing leaves your computer except the calls that fetch your data.
+                  Your net worth, spending and investments in one place, kept on this Mac. Setup
+                  takes a few minutes, and you can change all of it later in Settings.
                 </p>
-                <p className="mt-3">
-                  To pull in your accounts, budgetr connects through a bank-data service you set up
-                  yourself: <b>SimpleFIN</b> (paste one code) or <b>Plaid</b> (bring your own
-                  developer keys). Next you&apos;ll pick one.
-                </p>
-                <p className="mt-3 inline-flex items-center gap-2 text-[var(--jade)]">
-                  <ShieldCheck size={15} /> Your access is encrypted and never leaves this device.
-                </p>
-                <p className="mt-4 border-t border-line pt-4 text-sm text-[var(--muted)]">
-                  No bank connection needed to start:{" "}
-                  <a
-                    href="/transactions/import"
-                    className="text-[var(--brass)] underline decoration-[var(--brass-dim)] underline-offset-2 hover:decoration-[var(--brass)]"
-                  >
-                    import transactions
-                  </a>{" "}
-                  from your bank&apos;s CSV or OFX download, YNAB or Actual Budget, or{" "}
-                  <a
-                    href="/investments/import"
-                    className="text-[var(--brass)] underline decoration-[var(--brass-dim)] underline-offset-2 hover:decoration-[var(--brass)]"
-                  >
-                    import your broker&apos;s trade history
-                  </a>{" "}
-                  and see your portfolio right away.
+                <ul className="mt-5 border-t border-line">
+                  {[
+                    "Pick your theme and currency",
+                    "Connect your banks, or import a file",
+                    "Choose how often it syncs",
+                    "Set your first budgets",
+                    "Pair your iPhone, if you have the app",
+                  ].map((item) => (
+                    <li key={item} className="border-b border-line py-2.5">
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-6 flex items-start gap-2 text-[var(--jade)]">
+                  <ShieldCheck size={16} className="mt-0.5 shrink-0" />
+                  Bank access is read-only, and the credentials are encrypted on this Mac.
                 </p>
               </>
             }
-            next={() => setStep("choose")}
           />
         )}
 
-        {current === "choose" && (
+        {step === "preferences" && (
+          <PreferencesStep theme={props.theme} currency={props.currency} next={next} back={back} />
+        )}
+
+        {step === "choose" && (
           <Step
-            title="How should budgetr reach your banks?"
-            back={() => setStep("welcome")}
+            title="Where should your numbers come from?"
+            back={back}
             body={
               <div className="space-y-3">
                 <ChoiceCard
                   title="SimpleFIN"
                   badge="Easiest"
-                  selected={path === "simplefin"}
-                  onClick={() => {
-                    setPath("simplefin");
-                    setStep("simplefin");
-                  }}
+                  selected={source === "simplefin"}
+                  onClick={() => choose("simplefin")}
                 >
-                  Connect your banks on SimpleFIN&apos;s site, then paste one setup token here.
-                  SimpleFIN is a paid service you subscribe to directly; budgetr doesn&apos;t sell it.
-                  Takes about 2 minutes.
+                  Connect your banks on SimpleFIN&apos;s site, then paste one code here. It&apos;s a
+                  paid service you subscribe to directly. About 2 minutes.
                 </ChoiceCard>
                 <ChoiceCard
                   title="Plaid"
                   badge="Own keys"
-                  selected={path === "plaid"}
-                  onClick={() => {
-                    setPath("plaid");
-                    setStep("keys");
-                  }}
+                  selected={source === "plaid"}
+                  onClick={() => choose("plaid")}
                 >
-                  Make a free Plaid developer account and paste its keys. Real banks need Plaid to
-                  approve production access first. Brings investment holdings and recurring bills.
-                  Takes about 5 minutes.
+                  Make a free Plaid developer account and paste its keys. Real banks need Plaid&apos;s
+                  approval first. Adds investment holdings and recurring bills.
                 </ChoiceCard>
+                <ChoiceCard
+                  title="Import a file"
+                  selected={source === "import"}
+                  onClick={() => choose("import")}
+                >
+                  Use a CSV or OFX download from your bank, or an export from YNAB or Actual Budget.
+                  The importer opens when setup is finished.
+                </ChoiceCard>
+                <ChoiceCard
+                  title="Look around with sample data"
+                  selected={source === "sample"}
+                  onClick={() => choose("sample")}
+                >
+                  Opens a made-up ledger. It&apos;s cleared when you connect your own accounts.
+                </ChoiceCard>
+                {skipBank}
               </div>
             }
           />
         )}
 
-        {current === "simplefin" && (
+        {step === "simplefin" && (
           <Step
             title="Connect with SimpleFIN"
-            back={() => setStep("choose")}
+            back={connected ? undefined : back}
+            next={connected ? next : undefined}
             body={
               <>
-                <ol className="mb-5 space-y-4">
-                  <Walk n={1}>
-                    Sign up at <A href={SIMPLEFIN_HOME_URL}>SimpleFIN Bridge</A> and connect your
-                    banks and cards there.
-                  </Walk>
-                  <Walk n={2}>
-                    Open <A href={SIMPLEFIN_CREATE_URL}>New setup token</A> and copy the token it
-                    gives you.
-                  </Walk>
-                  <Walk n={3}>Paste it below. budgetr pulls the last 90 days right away.</Walk>
-                </ol>
-                <SimplefinConnect submitLabel="Connect & continue" onConnected={() => setStep("done")} />
-                <button
-                  type="button"
-                  onClick={() => router.push("/overview")}
-                  className="mt-5 block text-sm text-[var(--muted)] hover:text-[var(--paper)]"
-                >
-                  Skip for now — I&apos;ll connect from Settings
-                </button>
+                {!connected && (
+                  <ol className="mb-5 space-y-4">
+                    <Walk n={1}>
+                      Sign up at <A href={SIMPLEFIN_HOME_URL}>SimpleFIN Bridge</A> and connect your
+                      banks and cards there.
+                    </Walk>
+                    <Walk n={2}>
+                      Open <A href={SIMPLEFIN_CREATE_URL}>New setup token</A> and copy the token it
+                      gives you.
+                    </Walk>
+                    <Walk n={3}>Paste it below. budgetr pulls the last 90 days right away.</Walk>
+                  </ol>
+                )}
+                {/* Stays on screen once connected: it reports what came in and any
+                    bank SimpleFIN says needs attention. */}
+                <SimplefinConnect onConnected={() => setLinked(true)} />
+                {!connected && skipBank}
               </>
             }
           />
         )}
 
-        {current === "keys" && (
+        {step === "keys" && (
           <Step
             title="Get your Plaid keys"
-            back={() => setStep("choose")}
-            next={() => setStep("enter")}
+            back={back}
+            next={next}
             body={
               <>
                 {guideBridge && (
@@ -238,11 +275,12 @@ export function OnboardingWizard({ initial }: { initial: Initial }) {
                 <ol className="space-y-4">
                   <Walk n={1}>
                     Create a free account at{" "}
-                    <A href="https://dashboard.plaid.com/signup">dashboard.plaid.com</A>.
+                    <A href={PLAID_SIGNUP_URL}>dashboard.plaid.com</A>. If Plaid asks how you&apos;ll use
+                    it, pick <b>Personal use</b>, not &ldquo;App user&rdquo;.
                   </Walk>
                   <Walk n={2}>
                     Open{" "}
-                    <A href="https://dashboard.plaid.com/developers/keys">Developers → Keys</A> and copy
+                    <A href={PLAID_KEYS_URL}>Developers → Keys</A> and copy
                     your <b>client ID</b> and a <b>secret</b>.
                   </Walk>
                   <Walk n={3}>
@@ -257,78 +295,113 @@ export function OnboardingWizard({ initial }: { initial: Initial }) {
           />
         )}
 
-        {current === "enter" && (
+        {step === "enter" && (
           <Step
             title="Enter your keys"
-            back={() => setStep("keys")}
+            back={back}
             body={
               <>
                 <p className="mb-5">
-                  Paste your keys below. budgetr verifies them with Plaid before saving — a bad pair
-                  is never stored. You can change these later in Settings.
+                  budgetr checks your keys with Plaid before saving them. You can change them later in
+                  Settings.
                 </p>
-                <ApiKeysForm
-                  initial={{
-                    hasPlaidKeys: initial.hasPlaidKeys,
-                    env: initial.env,
-                    hasFinnhub: initial.hasFinnhub,
-                    clientIdHint: initial.clientIdHint,
-                  }}
-                  saveLabel="Save & continue"
-                  onSaved={() => setStep("connect")}
-                />
+                <ApiKeysForm initial={keys} saveLabel="Save & continue" onSaved={next} />
               </>
             }
           />
         )}
 
-        {current === "connect" && (
+        {step === "connect" && (
           <Step
             title="Connect a bank"
-            back={() => setStep("enter")}
+            back={connected ? undefined : back}
+            next={connected ? next : undefined}
             body={
               <>
                 <p className="mb-5">
-                  Launch Plaid and connect a card, bank, or brokerage. In Sandbox, search any
-                  institution and log in with <code className="mono">user_good</code> /{" "}
-                  <code className="mono">pass_good</code>.
+                  {connected ? (
+                    "Connected. Add another, or continue."
+                  ) : (
+                    <>
+                      Connect a card, bank, or brokerage through Plaid. In Sandbox, search any
+                      institution and log in with <code className="mono">user_good</code> /{" "}
+                      <code className="mono">pass_good</code>.
+                    </>
+                  )}
                 </p>
-                <PlaidLink onConnected={() => setStep("done")} />
-                <button
-                  type="button"
-                  onClick={() => router.push("/overview")}
-                  className="mt-5 block text-sm text-[var(--muted)] hover:text-[var(--paper)]"
-                >
-                  Skip for now — I&apos;ll connect from the dashboard
-                </button>
+                <PlaidLink
+                  variant={connected ? "secondary" : "primary"}
+                  onConnected={() => setLinked(true)}
+                />
+                {!connected && skipBank}
               </>
             }
           />
         )}
 
-        {current === "done" && (
+        {step === "sync" && (
+          <SyncStep
+            hours={props.autoSyncHours}
+            options={props.autoSyncOptions}
+            next={next}
+            back={back}
+          />
+        )}
+
+        {step === "budget" && (
+          <BudgetStep budgets={props.budgets} next={next} back={back} />
+        )}
+
+        {step === "phone" && <PhoneStep status={props.phone} next={next} back={back} />}
+
+        {step === "done" && (
           <div className="text-center">
             <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl border border-[color-mix(in_srgb,var(--jade)_40%,transparent)] bg-[color-mix(in_srgb,var(--jade)_10%,transparent)] text-[var(--jade)]">
               <CheckCircle2 size={26} />
             </span>
             <h2 className="mt-5 font-display text-3xl tracking-tight">You&apos;re all set</h2>
-            <p className="mx-auto mt-3 max-w-sm text-[var(--muted)]">
-              budgetr is connected. Let&apos;s pull your first sync and open your dashboard.
-            </p>
-            <div className="mt-8 flex justify-center">
-              <Button variant="primary" onClick={finish} disabled={syncing}>
-                {syncing ? <Loader2 size={15} className="animate-spin" /> : <ArrowRight size={15} />}
-                {syncing ? "Syncing…" : "Sync & open dashboard"}
+            <p className="mx-auto mt-3 max-w-sm text-[var(--muted)]">{DONE[source].body}</p>
+            <div className="mt-8 flex flex-col items-center gap-4">
+              <Button variant="primary" onClick={finish} disabled={finishing}>
+                {finishing ? <Loader2 size={15} className="animate-spin" /> : <ArrowRight size={15} />}
+                {finishing ? "Opening…" : DONE[source].button}
               </Button>
+              {error && <p className="text-sm text-[var(--coral)]">{error}</p>}
+              {back && (
+                <button
+                  type="button"
+                  onClick={back}
+                  disabled={finishing}
+                  className="text-sm text-[var(--muted)] hover:text-[var(--paper)]"
+                >
+                  Back
+                </button>
+              )}
             </div>
           </div>
         )}
-      </Card>
+          </Card>
+        </main>
+      </div>
     </div>
   );
 }
 
-/** One of the two connection choices on the "choose" step. */
+const DONE: Record<OnboardingSource, { body: string; button: string }> = {
+  simplefin: { body: "Your accounts are connected and your dashboard is ready.", button: "Open budgetr" },
+  plaid: {
+    body: "Your accounts are connected. The first sync runs as budgetr opens.",
+    button: "Sync and open budgetr",
+  },
+  import: { body: "Next, choose the file from your bank.", button: "Import transactions" },
+  sample: {
+    body: "Everything you're about to see is made up. When you're ready, use “Set up my accounts” at the top.",
+    button: "Open the sample ledger",
+  },
+  none: { body: "Connect a bank or import a file whenever you're ready.", button: "Open budgetr" },
+};
+
+/** One way in on the "choose" step. */
 function ChoiceCard({
   title,
   badge,
@@ -337,7 +410,7 @@ function ChoiceCard({
   children,
 }: {
   title: string;
-  badge: string;
+  badge?: string;
   selected: boolean;
   onClick: () => void;
   children: React.ReactNode;
@@ -352,9 +425,11 @@ function ChoiceCard({
     >
       <span className="flex items-center gap-2 font-medium text-[var(--paper)]">
         {title}
-        <span className="rounded-full border border-line px-2 py-0.5 text-[11px] font-normal text-[var(--muted)]">
-          {badge}
-        </span>
+        {badge && (
+          <span className="rounded-full border border-line px-2 py-0.5 text-[11px] font-normal text-[var(--muted)]">
+            {badge}
+          </span>
+        )}
         <ArrowRight size={14} className="ml-auto text-[var(--muted)]" />
       </span>
       <span className="mt-1 block text-[13px] text-[var(--muted)]">{children}</span>

@@ -46,6 +46,9 @@ import {
   type GuideStepId,
 } from "@/lib/plaid-guide";
 
+/** How long a page must stay put before its address ticks any steps. */
+const PAGE_SETTLE_MS = 1500;
+
 export type GuidedSetupKeys = {
   hasPlaidKeys: boolean;
   env: string;
@@ -142,11 +145,15 @@ export function PlaidGuidedSetup({
   });
 
   useEffect(() => {
+    let settle: ReturnType<typeof setTimeout> | undefined;
     const offState = bridge.onState((s) => {
       setPane(s);
       if (s.loading) setLoadError(false);
       const page = classifyPlaidUrl(s.url);
-      markDone(stepsProvenBy(page));
+      // Signed out, Plaid shows the requested address for a moment and then
+      // sends you to sign-in, so an address proves nothing until it stays put.
+      clearTimeout(settle);
+      if (!s.loading) settle = setTimeout(() => markDone(stepsProvenBy(page)), PAGE_SETTLE_MS);
       if (page !== "signup" && page !== "signin" && page !== "other") setGoogleBlocked(false);
     });
     const offBlocked = bridge.onBlocked((b) => {
@@ -155,6 +162,7 @@ export function PlaidGuidedSetup({
     });
     const offError = bridge.onError(() => setLoadError(true));
     return () => {
+      clearTimeout(settle);
       offState();
       offBlocked();
       offError();
@@ -384,7 +392,8 @@ function StepBody({
         <>
           <p>
             Fill in Plaid&apos;s sign-up form on the right with your email and a password. It&apos;s
-            free.
+            free. If Plaid asks how you&apos;ll use it, pick <b>Personal use</b>, not &ldquo;App
+            user&rdquo;.
           </p>
           <p className="text-[var(--muted)]">
             Use email, not &ldquo;Sign up with Google&rdquo;: Google blocks its sign-in inside apps.

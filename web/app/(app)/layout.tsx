@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Sidebar, MobileNav, type SidebarStatus } from "@/components/sidebar";
 import { SyncButton } from "@/components/sync-button";
 import { CommandPalette } from "@/components/command-palette";
@@ -15,6 +15,7 @@ import { TrialBanner } from "@/components/license/trial-banner";
 import { LicenseGate } from "@/components/license/license-gate";
 import { DownloadLink } from "@/components/marketing/marketing-shell";
 import { ensureFirstRunDemo } from "@/lib/demo-data";
+import { needsOnboarding } from "@/lib/onboarding-state";
 import { getEntitlement } from "@/lib/license";
 import { getFinnhubKey, getPlaidConfig, isDemoMode } from "@/lib/app-config";
 import { demoEnabled } from "@/lib/site";
@@ -49,10 +50,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const webDemo = demoEnabled();
   if (process.env.MARKETING_ONLY && !webDemo) notFound();
 
-  // Fresh install (or every web-demo cold start) with no keys and no linked
-  // accounts → load the demo dataset so the first screen is a fully populated,
-  // explorable dashboard (not an empty shell). No-op once data exists.
+  // Web demo only: make sure the sample ledger is there. No-op on real installs.
   ensureFirstRunDemo();
+
+  // A new install sees setup and nothing else, whichever page was asked for,
+  // until it's finished.
+  if (needsOnboarding()) redirect("/onboarding");
 
   // Licensing guard. The read-only web demo is the free showcase, so it's exempt.
   // The desktop (Electron) app runs this same Next server locally, so this single
