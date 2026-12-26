@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  PLAID_SIGNUP_URL,
   classifyPlaidUrl,
   currentStep,
   displayUrl,
@@ -99,5 +100,12 @@ describe("displayUrl", () => {
     expect(displayUrl("https://dashboard.plaid.com/developers/keys?x=1")).toBe(
       "dashboard.plaid.com/developers/keys",
     );
+  });
+});
+
+describe("PLAID_SIGNUP_URL", () => {
+  it("opens the personal-use form and is still recognised as sign-up", () => {
+    expect(new URL(PLAID_SIGNUP_URL).searchParams.get("persona")).toBe("enthusiast");
+    expect(classifyPlaidUrl(PLAID_SIGNUP_URL)).toBe("signup");
   });
 });

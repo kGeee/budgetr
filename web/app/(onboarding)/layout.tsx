@@ -16,9 +16,7 @@ export default function OnboardingLayout({ children }: { children: React.ReactNo
   return (
     <>
       <RegisterSW />
-      <main className="mx-auto min-h-dvh w-full max-w-2xl px-5 pt-10 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-8">
-        {children}
-      </main>
+      {children}
     </>
   );
 }

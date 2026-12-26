@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { BrandMark } from "@/components/brand-mark";
 import { PlaidLink } from "@/components/onboarding/plaid-link";
 import { AlertsPanel } from "@/components/alerts-panel";
@@ -8,6 +9,7 @@ import { detectAnomalies } from "@/lib/anomalies";
 import { getDataFreshness } from "@/lib/data-freshness";
 import { getDataHealthAlerts } from "@/lib/data-health";
 import { ensureFirstRunDemo } from "@/lib/demo-data";
+import { hasPlaidCredentials } from "@/lib/plaid";
 import { monthPace, portfolioTotals, presentOrder } from "@/lib/home-layout";
 import {
   countUnreviewed,
@@ -49,9 +51,8 @@ const REVIEW_PREVIEW = 3;
 export default async function Overview() {
   let items = getItems();
 
-  // Brand-new install → load the bundled demo data so the first screen is fully
-  // populated. Once the user exits demo mode with nothing linked, fall through to
-  // the empty state below.
+  // Web demo only: the page renders in parallel with the layout that seeds it.
+  // A real install with nothing linked falls through to the empty state below.
   if (items.length === 0 && ensureFirstRunDemo()) items = getItems();
   if (items.length === 0) return <EmptyState />;
 
@@ -122,24 +123,48 @@ export default async function Overview() {
 }
 
 function EmptyState() {
+  const plaidReady = hasPlaidCredentials();
   return (
     <div className="mx-auto flex min-h-[70vh] max-w-lg flex-col items-center justify-center text-center">
       <BrandMark size={56} />
       <h1 className="mt-6 font-display text-4xl tracking-tight">Open your ledger</h1>
       <p className="mt-3 text-[var(--muted)]">
         Connect your card, brokerage, and bank to track net worth, spending, and income — all
-        read-only and stored on this machine. In Plaid Sandbox, search any bank and log in with{" "}
-        <code className="mono rounded bg-[var(--panel-2)] px-1.5 py-0.5 text-[var(--paper)]">
-          user_good
-        </code>{" "}
-        /{" "}
-        <code className="mono rounded bg-[var(--panel-2)] px-1.5 py-0.5 text-[var(--paper)]">
-          pass_good
-        </code>
-        .
+        read-only and stored on this machine.
+        {plaidReady && (
+          <>
+            {" "}
+            In Plaid Sandbox, search any bank and log in with{" "}
+            <code className="mono rounded bg-[var(--panel-2)] px-1.5 py-0.5 text-[var(--paper)]">
+              user_good
+            </code>{" "}
+            /{" "}
+            <code className="mono rounded bg-[var(--panel-2)] px-1.5 py-0.5 text-[var(--paper)]">
+              pass_good
+            </code>
+            .
+          </>
+        )}
       </p>
-      <div className="mt-8">
-        <PlaidLink />
+      <div className="mt-8 flex flex-col items-center gap-4">
+        {/* Without Plaid keys the link button can only fail, so send people who
+            skipped the bank step of setup to where both services connect. */}
+        {plaidReady ? (
+          <PlaidLink />
+        ) : (
+          <Link
+            href="/settings#api-keys"
+            className="inline-flex h-10 items-center rounded-full bg-[var(--jade)] px-5 text-sm font-medium text-[var(--on-jade)] hover:brightness-105"
+          >
+            Connect a bank
+          </Link>
+        )}
+        <Link
+          href="/transactions/import"
+          className="text-sm text-[var(--muted)] hover:text-[var(--paper)]"
+        >
+          Or import a file from your bank
+        </Link>
       </div>
     </div>
   );

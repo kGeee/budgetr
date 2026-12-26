@@ -14,9 +14,9 @@ const STEPS = [
   },
   {
     title: "2 · Create a free Plaid account",
-    body: "budgetr connects to banks through Plaid, using your own keys. Sign up at dashboard.plaid.com, open Developers → Keys, and copy your client ID and a secret.",
+    body: "budgetr connects to banks through Plaid, using your own keys. Sign up at dashboard.plaid.com (choose Personal use if asked), open Developers → Keys, and copy your client ID and a secret.",
     links: [
-      { label: "Plaid sign-up", href: "https://dashboard.plaid.com/signup" },
+      { label: "Plaid sign-up", href: "https://dashboard.plaid.com/signup?persona=enthusiast" },
       { label: "Plaid keys", href: "https://dashboard.plaid.com/developers/keys" },
     ],
   },

@@ -8,10 +8,13 @@
  */
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { setAlpacaKeys, setDemoMode, setFinnhubKey, setPlaidConfig } from "@/lib/app-config";
 import { verifyAlpacaKeys } from "@/lib/integrations/alpaca";
 import { verifyPlaidCredentials } from "@/lib/plaid";
-import { wipeFinancialData } from "@/lib/demo-data";
+import { startSampleData, wipeFinancialData } from "@/lib/demo-data";
+import { destinationFor, parseProgress, type OnboardingProgress } from "@/lib/onboarding";
+import { finishOnboarding, needsOnboarding, setOnboardingProgress } from "@/lib/onboarding-state";
 
 export type ApiKeysInput = {
   clientId?: string;
@@ -67,6 +70,31 @@ export async function saveApiKeys(input: ApiKeysInput): Promise<{ ok: boolean; e
     // Action would otherwise crash the whole keys flow (the form awaits this).
     return { ok: false, error: err instanceof Error ? err.message : "Couldn't save your keys." };
   }
+}
+
+/** Remember the setup screen the user is on, so quitting half-way resumes there. */
+export async function saveOnboardingProgress(progress: OnboardingProgress): Promise<void> {
+  const valid = parseProgress(JSON.stringify(progress));
+  // Never after finishing: a late write must not bring setup back.
+  if (valid && needsOnboarding()) setOnboardingProgress(valid);
+}
+
+/**
+ * The last button of first-run setup: load the sample ledger if that was the
+ * choice, mark setup finished for good, and open the app. Only returns when it
+ * fails; success redirects.
+ */
+export async function completeOnboarding(
+  source: OnboardingProgress["source"],
+): Promise<{ error: string }> {
+  try {
+    if (source === "sample") startSampleData();
+    finishOnboarding();
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Couldn't finish setup." };
+  }
+  revalidatePath("/", "layout");
+  redirect(destinationFor(source));
 }
 
 /**

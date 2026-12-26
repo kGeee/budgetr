@@ -225,7 +225,7 @@ function registerPlaidGuide({ getWindow, getServerUrl }) {
     const u = parse(target);
     if (!u || u.protocol !== "https:" || !isPlaidHost(u.hostname)) {
       // Never hand an arbitrary page to the OS; fall back to the dashboard.
-      shell.openExternal(`https://${DASHBOARD_HOST}/signup`).catch(() => {});
+      shell.openExternal(`https://${DASHBOARD_HOST}/signup?persona=enthusiast`).catch(() => {});
       return { ok: true };
     }
     shell.openExternal(u.toString()).catch(() => {});

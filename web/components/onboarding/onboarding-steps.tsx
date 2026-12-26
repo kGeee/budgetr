@@ -13,12 +13,24 @@
 import { ArrowLeft, ArrowRight, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-/** Horizontal numbered progress indicator. `step` is the 0-based active index. */
-export function Stepper({ steps, step }: { steps: readonly string[]; step: number }) {
+/** Horizontal numbered progress indicator. `step` is the 0-based active index.
+ * `compact` names only the active step, for flows too long to label in full. */
+export function Stepper({
+  steps,
+  step,
+  compact = false,
+}: {
+  steps: readonly string[];
+  step: number;
+  compact?: boolean;
+}) {
   return (
     <div className="flex items-center gap-2">
       {steps.map((label, i) => (
-        <div key={label} className="flex flex-1 items-center gap-2">
+        <div
+          key={label}
+          className={`flex items-center gap-2 ${compact && i === steps.length - 1 ? "" : "flex-1"}`}
+        >
           <div className="flex min-w-0 items-center gap-2">
             <span
               className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px] font-medium transition-colors ${
@@ -32,7 +44,7 @@ export function Stepper({ steps, step }: { steps: readonly string[]; step: numbe
               {i < step ? "✓" : i + 1}
             </span>
             <span
-              className={`hidden truncate text-xs sm:block ${i === step ? "text-[var(--paper)]" : "text-[var(--muted)]"}`}
+              className={`hidden truncate text-xs ${compact && i !== step ? "" : "sm:block"} ${i === step ? "text-[var(--paper)]" : "text-[var(--muted)]"}`}
             >
               {label}
             </span>
@@ -53,12 +65,14 @@ export function Step({
   back,
   next,
   nextLabel = "Continue",
+  nextDisabled = false,
 }: {
   title: string;
   body: React.ReactNode;
   back?: () => void;
   next?: () => void;
   nextLabel?: string;
+  nextDisabled?: boolean;
 }) {
   return (
     <div>
@@ -78,7 +92,7 @@ export function Step({
             <span />
           )}
           {next && (
-            <Button variant="primary" onClick={next}>
+            <Button variant="primary" onClick={next} disabled={nextDisabled}>
               {nextLabel} <ArrowRight size={15} />
             </Button>
           )}
